@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markdown editor starter</title>
+<!--
+  The whole editor with tabs, saving in this browser. Open this file and it works; there is no server.
+
+  To put it in your own app:
+  1. Copy md-editor.js and md-editor.css next to your page and leave what is inside them alone.
+  2. Give the editor an element that has a height. Here that is #editor.
+  3. Swap load() and save(), in the last script, for your own. Both speak plain markdown text.
+  4. For your app's colors and fonts, change the variables in the <style>.
+-->
+<link rel="stylesheet" href="../md-editor.css">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--mde-paper); }
+  #editor, #editor > .mde-tabs { height: 100%; }
+  .mde-tab-stage { padding: 6px 28px 0; }
+  .md-surface { max-width: 760px; margin: 0 auto; padding-top: 18px; }
+  @container mde (max-width: 600px) { .md-surface { padding-top: 56px; } }   /* room for the button that opens the tabs */
+
+  /* your app's look goes here */
+  :root { --mde-hfont: Georgia, "Times New Roman", serif; }
+</style>
+</head>
+<body>
+<div id="editor"></div>
+
+<script src="../md-editor.js"></script>
+
+<script>
+  // ---- where the documents live: this browser, until you swap in your database, files or API ----
+  const KEY = "my-documents";
+  let store = null;
+  try { store = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (!store) store = { tabs: [{ id: "first", title: "First page" }], text: { first: "# Hello\n\nThis is your editor. Start typing.\n" } };
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+
+  function load(id) { return store.text[id] || ""; }                       // give back a document's markdown
+  function save(id, markdown) { store.text[id] = markdown; keep(); }       // called after every change
+
+  // ---- the editor ----
+  let tabs = null;
+  const listChanged = () => setTimeout(() => { store.tabs = tabs.getTabs().map(t => ({ id: t.id, title: t.title, emoji: t.emoji || "" })); keep(); }, 0);
+  tabs = MarkdownTabs(document.getElementById("editor"), {
+    tabs: store.tabs,
+    activeId: store.tabs[0].id,
+    toolbar: true,
+    loadTab: load,
+    onTabInput: (id) => { if (tabs) save(id, tabs.getText()); },
+    onAddTab: () => { const t = { id: "page-" + Date.now().toString(36), title: "Untitled" }; store.text[t.id] = ""; listChanged(); return t; },
+    onDelete: (id) => { delete store.text[id]; listChanged(); return true; },
+    onRename: listChanged,
+    onReorder: listChanged,
+    onSetEmoji: listChanged,
+  });
+</script>
+</body>
+</html>

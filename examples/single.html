@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One document</title>
+<!-- The smallest useful setup: one document, no tabs, with the toolbar on. -->
+<link rel="stylesheet" href="../md-editor.css">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--mde-paper); }
+  .editor-stage { height: 100%; overflow: auto; padding: 0 28px 28px; box-sizing: border-box; }
+  .md-surface { max-width: 760px; margin: 0 auto; padding-top: 18px; }
+</style>
+</head>
+<body>
+<div class="editor-stage"><div class="md-surface" id="page" contenteditable="true"></div></div>
+
+<script src="../md-editor.js"></script>
+<script>
+  let timer = null;
+  const save = () => { clearTimeout(timer); localStorage.setItem("my-note", editor.getText()); };
+
+  const editor = MarkdownEditor(document.getElementById("page"), {
+    toolbar: true,
+    onInput: () => { clearTimeout(timer); timer = setTimeout(save, 500); },   // wait for a pause in the typing
+    onSave: save,                                                             // Cmd or Ctrl + S
+  });
+  editor.setText(localStorage.getItem("my-note") || "# Hello\n\nThis is your editor. Start typing.\n");
+  addEventListener("pagehide", save);
+</script>
+</body>
+</html>
