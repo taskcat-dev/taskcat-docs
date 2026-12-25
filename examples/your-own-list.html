@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your own list of documents</title>
+<!--
+  For an app that already has its own list of documents and a server.
+  One editor shows whichever document is open. The part to copy is save() and open(): they make sure
+  that what somebody typed is always saved to the document they typed it in.
+-->
+<link rel="stylesheet" href="../md-editor.css">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-columns: 180px minmax(0, 1fr); background: var(--mde-paper); font: 15px/1.5 Verdana, sans-serif; }
+  nav { background: #0b5cad; padding: 14px; }
+  nav button { display: block; width: 100%; margin: 0 0 8px; padding: 9px 10px; border: 0; border-radius: 6px; background: #ffffff; color: #0b5cad; font: inherit; text-align: left; cursor: pointer; }
+  nav button[aria-current="true"] { background: #d7e7f8; font-weight: 700; }
+  .editor-stage { overflow: auto; padding: 0 24px 24px; }
+  .md-surface { max-width: 720px; margin: 0 auto; padding-top: 16px; }
+
+  /* the app's colors and fonts */
+  :root {
+    --mde-paper: #f4f7fb; --mde-ink: #12263a; --mde-green: #0b5cad; --mde-green-deep: #084a8c; --mde-leaf: #e3eefa;
+    --mde-sans: Verdana, sans-serif; --mde-hfont: Verdana, sans-serif;
+  }
+</style>
+</head>
+<body>
+<nav id="list"></nav>
+<div class="editor-stage"><div class="md-surface" id="page" contenteditable="true"></div></div>
+
+<script src="../md-editor.js"></script>
+<script>
+  // ---- a pretend server; put your own fetch() calls here ----
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  const rows = JSON.parse(localStorage.getItem("pretend-server") || "null") || {
+    groceries: { title: "Groceries", text: "# Groceries\n\n- [ ] Oat milk\n- [ ] Lemons\n" },
+    ideas: { title: "Ideas", text: "# Ideas\n\nWrite the **short** version first.\n" },
+  };
+  async function loadFromServer(id) { await pause(150); return rows[id].text; }
+  async function saveToServer(id, text) { rows[id].text = text; localStorage.setItem("pretend-server", JSON.stringify(rows)); }
+
+  // ---- the editor ----
+  let current = null;       // the document on screen
+  let saved = "";           // its text as last loaded or sent
+  let wanted = null;        // the document somebody clicked last
+  let timer = null;
+
+  const editor = MarkdownEditor(document.getElementById("page"), {
+    toolbar: true,
+    themes: false,                                                             // this app has its own look
+    onInput: () => { clearTimeout(timer); timer = setTimeout(save, 500); },   // wait for a pause in the typing
+    onSave: () => save(),
+  });
+  editor.setTheme("light");
+
+  async function save() {
+    clearTimeout(timer);
+    const id = current, text = editor.getText();
+    if (id === null || text === saved) return;
+    saved = text;
+    try { await saveToServer(id, text); }
+    catch (error) { console.error("Could not save", id, error); if (current === id) saved = null; }   // null: try again next time
+  }
+
+  async function open(id) {
+    wanted = id;
+    if (id === current) return;
+    const text = await loadFromServer(id);
+    if (wanted !== id) return;          // they clicked something else while this one loaded
+    save();                             // first save what was typed, to the document it was typed in
+    current = id;
+    editor.setText(text);               // this does not call onInput
+    saved = editor.getText();
+    for (const button of document.querySelectorAll("#list button")) button.setAttribute("aria-current", button.dataset.id === id);
+  }
+
+  addEventListener("pagehide", save);   // with fetch(), add keepalive: true here (browsers cap those at 64 KB)
+
+  for (const [id, row] of Object.entries(rows)) {
+    const button = document.createElement("button");
+    button.dataset.id = id; button.textContent = row.title; button.onclick = () => open(id);
+    document.getElementById("list").append(button);
+  }
+  open(Object.keys(rows)[0]);
+</script>
+</body>
+</html>

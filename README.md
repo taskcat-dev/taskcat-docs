@@ -38,34 +38,39 @@ Copy `md-editor.js` and `md-editor.css` next to your page. Then:
 </script>
 ```
 
-Two working pages to copy from. Clone the repo and open them; they need no server.
+Three working pages to copy from. Clone the repo and open them; they need no server.
 
-- [`examples/single.html`](examples/single.html) is one document with a toolbar
-- [`examples/tabs.html`](examples/tabs.html) is the full editor with document tabs
+- [`examples/single.html`](examples/single.html): one document with a toolbar
+- [`examples/tabs.html`](examples/tabs.html): the full editor, with its own list of documents as tabs
+- [`examples/your-own-list.html`](examples/your-own-list.html): for an app that already has a list of documents and a server
 
 ## Let an AI add it for you
 
 Give Claude, or whichever coding assistant you use, this repo and tell it where the editor belongs. Something like:
 
-> Add the editor from https://github.com/taskcat-dev/taskcat-docs to my app. Start from examples/tabs.html and read docs/reference.md. Load each document's text from my database and save it back when it changes. Match my app's colors and fonts.
+> Add the editor from https://github.com/taskcat-dev/taskcat-docs to my app. Read docs/reference.md and start from whichever page in examples/ is closest. Load each document's text from my database and save it back when it changes. Match my app's colors and fonts.
 
 ## Make it look like your app
 
-Every color and font is a CSS variable. Set them on `:root`, because the menus are attached to the page and not to the editor:
+Every color and font is a CSS variable. Set them on `:root`, after `md-editor.css`. The menus are attached to the page and not to the editor, so variables set on the editor alone would miss them.
 
 ```css
 :root {
-  --mde-green: #1f6feb;        /* the accent */
-  --mde-leaf: #eaf2ff;         /* its pale tint */
-  --mde-paper: #ffffff;        /* the page */
-  --mde-ink: #1b1f24;          /* the text */
-  --mde-hfont: Georgia, serif; /* headings */
+  --mde-green: #1f6feb;              /* the accent */
+  --mde-green-deep: #14499c;         /* headings, and the accent when pointed at */
+  --mde-leaf: #eaf2ff;               /* a pale tint of the accent */
+  --mde-paper: #ffffff;              /* the page */
+  --mde-ink: #1b1f24;                /* the text */
+  --mde-sans: Verdana, sans-serif;   /* the text's font */
+  --mde-hfont: Georgia, serif;       /* the headings' font */
 }
 ```
 
+Colors set this way apply to the light look. [The reference](docs/reference.md#themes-and-colors) shows how to set the dark ones.
+
 ![The same document in eight themes](docs/themes.png)
 
-The eight themes are on whenever the toolbar or the tabs are. Pass `themes: false` if your app already has a look and you only want light and dark.
+The eight themes are on whenever the toolbar or the tabs are. If your app already has a look, pass `themes: false`, and `editor.setTheme("light")` if it is never dark.
 
 ## What ends up in the file
 
@@ -79,17 +84,23 @@ Headings, bold, lists, tables, links, checkboxes and quotes are ordinary markdow
 | Column widths | `%%cols:34,30,36%%` above the table |
 | A private note | `%%only visible when you click the line%%` |
 
-`editor.getPortable()` returns the same document without any of them, for apps that expect plain CommonMark. There is also an **Export portable markdown** command.
+`editor.getPortable()` returns the same document as plain CommonMark, for apps that expect it. Colors and column widths are dropped, dates and people become ordinary words, and private notes become HTML comments (`<!-- like this -->`), which a reader can find in the page source. Use `editor.getClean()` when the notes must not leave. There is also an **Export portable markdown** command.
 
 ## Privacy
 
 There is no tracking and no account. The editor saves a few preferences, such as the theme and zoom, in the browser's `localStorage`.
 
-It contacts one outside service. If somebody turns a YouTube address into a chip, it asks YouTube for the video's title, and shows the thumbnail when you point at the chip. `linkPreviews: false` turns off the title request.
+The editor itself contacts one outside service, YouTube. When somebody pastes a YouTube address, it asks for the video's title, so it can offer to show the link as a chip. Pointing at that chip loads the video's thumbnail. `linkPreviews: false` turns off the title request.
+
+As on any web page, an image in a document is loaded from wherever its address points.
 
 ## More
 
 [docs/reference.md](docs/reference.md) covers the options, methods, tabs, themes, shortcuts and live co-editing.
+
+## Changes and problems
+
+This repo is exported from the project the editor is developed in, so pull requests can't be merged here directly. Good ones are applied by hand and arrive with the next version. For a security problem, please use **Report a vulnerability** on the Security tab instead of a public issue.
 
 ## License
 

@@ -1,10 +1,51 @@
 /* ============================================================================
    TaskCat Docs, the styles. Version 2.0.2
    https://github.com/taskcat-dev/taskcat-docs
-   MIT License, copyright (c) 2026 TaskCat. Icons: Lucide, ISC License (see THIRD_PARTY.md).
+   MIT License, copyright (c) 2026 TaskCat.
 
    Every color and font is a --mde-* variable. To change the look, set them on :root in your own
    stylesheet: the menus are attached to <body>, so variables set on the editor alone miss them.
+
+   ----------------------------------------------------------------------------
+   Icons: Lucide, https://lucide.dev
+
+   ISC License
+
+   Copyright (c) 2026 Lucide Icons and Contributors
+
+   Permission to use, copy, modify, and/or distribute this software for any
+   purpose with or without fee is hereby granted, provided that the above
+   copyright notice and this permission notice appear in all copies.
+
+   THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+   WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+   MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+   ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+   WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+   ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+   OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+   The MIT License (MIT) (for the Lucide icons that come from the Feather project)
+
+   Copyright (c) 2013-present Cole Bemis
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
    ============================================================================ */
 
 :root {
@@ -811,10 +852,7 @@
   }
   .mde-tab:hover .mde-tab-kebab, .mde-tab.active .mde-tab-kebab, .mde-tab-kebab.open { opacity: 1; }
   .mde-tab-kebab:hover, .mde-tab-kebab.open { color: var(--mde-green-deep); background: var(--mde-card); }
-  /* On the ACTIVE row the kebab sits on the accent fill, not the rail, so the rail-tuned
-     --mde-ink-faint above can vanish into it (it did: an invisible dots button on a
-     terracotta pill, 2026-09-21). Take the row's own ink, and tint the hover from
-     currentColor so it works on a light fill and a dark one without a second token. */
+
   .mde-tab.active .mde-tab-kebab { color: var(--mde-tab-active-fg); }
   .mde-tab.active .mde-tab-kebab:hover, .mde-tab.active .mde-tab-kebab.open {
     color: var(--mde-tab-active-fg); background: color-mix(in srgb, currentColor 18%, transparent); }

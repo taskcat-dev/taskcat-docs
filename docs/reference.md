@@ -1,6 +1,7 @@
 # Reference
 
 - [One document: `MarkdownEditor`](#one-document-markdowneditor)
+- [Saving, and switching documents](#saving-and-switching-documents)
 - [Document tabs: `MarkdownTabs`](#document-tabs-markdowntabs)
 - [Themes and colors](#themes-and-colors)
 - [Comments and suggested edits](#comments-and-suggested-edits)
@@ -23,19 +24,19 @@ Everything is optional.
 
 | Option | What it does |
 | --- | --- |
-| `onInput()` | Runs after every change. Wait for a pause before saving. |
+| `onInput()` | Runs after every change somebody makes, and not when you call `setText`. Wait for a pause before saving. |
 | `onSave()` | Runs on Cmd or Ctrl + S. |
-| `toolbar` | `true` shows the built-in toolbar. Off by default. |
-| `readOnly` | `true` shows the document without letting anyone change it. Leave `contenteditable` off the surface as well; `MarkdownTabs` does that for you. |
+| `toolbar` | `true` shows the built-in toolbar. Off by default. It is placed inside `.editor-stage`, above the text, and scrolls sideways when there is no room for every button. |
+| `readOnly` | `true` shows the document without letting anyone change it. Leave `contenteditable` off the surface as well; `MarkdownTabs` does that for you. It is set once, when the editor is made. |
 | `people` | `[{ name, email, accent? }]`, offered when somebody types `@`. |
-| `themes` | `false` leaves only light, dark and automatic. |
+| `themes` | `false` leaves only light, dark and automatic. Automatic follows the person's system and is the default. |
 | `onThemeChange(id, mode)` | Runs when a theme is picked. `mode` is `"light"` or `"dark"`. |
 | `userPrefs`, `onUserPrefsChange(prefs)` | The reader's own settings: theme, text size, page color, width. They are kept in `localStorage` unless you pass these to store them with an account. |
 | `imageUpload(file)` | Return the address to store for a pasted or dropped image. Without it, images go into the text as data URIs. |
 | `resolveImageSrc(src)` | Turn a stored image address into one the browser can load. |
 | `fileSearch(query)`, `fileLabel(target)`, `onOpenFile(target)` | Offer your app's own files or pages when somebody types `@`. `fileSearch` returns `[{ id, label, sub? }]`, or a promise of it. |
 | `onOpenLink(href)` | Handle a clicked link yourself. Return `false` to open it in a new tab as usual. |
-| `resolveLink(url, kind)`, `linkPreviews` | Supply a title for a link chip. `linkPreviews: false` stops the editor from asking YouTube for one. |
+| `resolveLink(url, kind)`, `linkPreviews` | Supply a title for a link chip. `linkPreviews: false` stops the editor from asking YouTube for one when a YouTube address is pasted. |
 | `paletteCommands()` | Return `[{ id, title, run, group?, keywords? }]` to add your own rows to the command list. |
 | `atCommands` | `[{ name, label?, sub?, run }]`, extra actions on the `@` menu. They appear once two letters of the name are typed. |
 | `onHistory()` | Adds a Version history button that calls this. |
@@ -50,9 +51,9 @@ Everything is optional.
 
 | Method | What it does |
 | --- | --- |
-| `setText(markdown)`, `getText()` | Load and read the document. `setText` also clears the undo history. |
-| `getPortable()` | The document as plain CommonMark with GitHub tables. |
-| `getClean({ html })` | The words alone, or as formatted HTML with `html: true`. |
+| `setText(markdown)`, `getText()` | Load and read the document. Text nobody has edited comes back exactly as you gave it, apart from Windows line endings, which become `\n`. `setText` clears the undo history. |
+| `getPortable()` | The document as plain CommonMark with GitHub tables. Hidden notes become HTML comments. |
+| `getClean({ html })` | The words alone, or as formatted HTML with `html: true`. Hidden notes are left out. |
 | `focus()`, `destroy()` | Put the cursor in the editor; clean up when you remove it. |
 | `cmd(name)` | Run a command from your own button: `bold`, `italic`, `underline`, `strike`, `code`, `h1`, `h2`, `h3`, `bullets`, `numbers`, `task`, `quote`, `link`, `image`, `rule`, `table`, `clearfmt`, `undo`, `redo`, `find`, `replace`. Call it on `mousedown` with `preventDefault()`, so the selection stays. |
 | `getFormats()` | What is on at the cursor, to light up your own buttons. |
@@ -65,6 +66,26 @@ Everything is optional.
 | `getUserPrefs()`, `setUserPrefs(patch)`, `replaceUserPrefs(all)` | The reader's settings. |
 | `setZoom(z)`, `getZoom()` | From `0.5` to `2`. |
 | `openPalette()`, `openAppearance()`, `openThemes()` | Open a menu from your own button. |
+
+## Saving, and switching documents
+
+The editor never saves anything by itself. `getText()` gives you the text and the rest is yours.
+
+If your app shows several documents in one `MarkdownEditor`, save the old one before you load the next. Otherwise a save that is still waiting for a pause can store one document's text under another one's name. The order that works:
+
+```js
+async function open(id) {
+  const text = await loadFromServer(id);
+  save();                     // sends what was typed, under the document it was typed in
+  current = id;
+  editor.setText(text);
+  saved = editor.getText();   // so the next save can tell whether anything changed
+}
+```
+
+[`examples/your-own-list.html`](../examples/your-own-list.html) has the whole thing, including somebody clicking quickly between documents. `MarkdownTabs` is the other way: it keeps the list for you and asks for each document as it is opened.
+
+When the page closes, an ordinary `fetch` may be cut off. Add `keepalive: true` to that last save. Browsers limit those to 64 KB, and pasted images count unless you pass `imageUpload`.
 
 ## Document tabs: `MarkdownTabs`
 
@@ -106,7 +127,32 @@ Methods: `getText()`, `setText()`, `selectTab(id)`, `getActiveId()`, `getTabs()`
 
 The theme belongs to the reader and is never written into a document. Decorations stay out of the text, hold still when the person's system asks for reduced motion, and can be stopped with the Motion switch in the theme menu.
 
-To restyle the plain themes, set these variables on `:root`: `--mde-green` (the accent; also `-deep` and `-soft`), `--mde-leaf`, `--mde-paper`, `--mde-card`, `--mde-ink` (also `-soft` and `-faint`), `--mde-hairline`, `--mde-amber`, `--mde-hfont` (headings), `--mde-sans`, `--mde-serif`, `--mde-mono`, `--mde-link`, `--mde-caret` and `--mde-selection-bg`.
+To restyle the plain themes, set these variables on `:root`, after `md-editor.css`:
+
+| Variable | Colors or sets |
+| --- | --- |
+| `--mde-green` | The accent: buttons that are on, checkboxes, table headers |
+| `--mde-green-deep` | Headings, unless you set `--mde-h-color` |
+| `--mde-on-green` | Text on top of the accent |
+| `--mde-leaf`, `--mde-leaf-line` | A pale tint of the accent, and its border |
+| `--mde-paper`, `--mde-card` | The page, and menus and cards on top of it |
+| `--mde-ink`, `--mde-ink-soft`, `--mde-ink-faint` | The text, and two quieter shades for labels |
+| `--mde-hairline` | Thin lines |
+| `--mde-sans` | The font of the text and the toolbar |
+| `--mde-hfont` | The font of the headings |
+| `--mde-mono` | The font of code |
+| `--mde-link`, `--mde-caret`, `--mde-selection-bg` | Links, the cursor, selected text |
+
+The dark look has its own set of colors, so yours need setting twice more: once for people who pick dark, and once for those whose system is dark.
+
+```css
+:root.mde-dark, :root.mde-dark body { --mde-green: #7fb0ff; --mde-paper: #10151c; }
+@media (prefers-color-scheme: dark) {
+  :root:not(.mde-light):not(.mde-dark), :root:not(.mde-light):not(.mde-dark) body { --mde-green: #7fb0ff; --mde-paper: #10151c; }
+}
+```
+
+If your app is never dark, call `editor.setTheme("light")`.
 
 To color the rest of your page to match a theme, look for `html[data-mde-theme]` and read `--mde-theme-paper`, `--mde-theme-card`, `--mde-theme-ink` and `--mde-theme-line`.
 
@@ -174,6 +220,7 @@ The additions, all hidden from the person writing:
 
 ## Good to know
 
-- Treat a document from someone you don't know like any other user content, and keep your page's Content Security Policy on. The editor escapes text and refuses `javascript:` links.
-- Saving is yours. If two people can open the same document without live co-editing, check for a newer copy before you overwrite it.
+- Treat a document from someone you don't know like any other user content, and keep your page's Content Security Policy on. On screen and in `getClean()`, the editor escapes text and refuses `javascript:` links. `getText()` and `getPortable()` return markdown as it was written, so clean the HTML if another tool turns that markdown into a page.
+- Comments, and the names on them, are part of the document's text, so anyone who can edit a document can change them.
+- If two people can open the same document without live co-editing, check for a newer copy before you overwrite it.
 - Call `destroy()` when your app removes the editor from the page.
