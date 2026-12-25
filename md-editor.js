@@ -1,5 +1,5 @@
 /* ============================================================================
-   TaskCat Docs, the editor. Version 2.0.2
+   TaskCat Docs, the editor. Version 2.0.3
    https://github.com/taskcat-dev/taskcat-docs
    MIT License, copyright (c) 2026 TaskCat.
 
@@ -53,8 +53,8 @@
    SOFTWARE.
    ============================================================================ */
 
-  const MDE_VERSION = "2.0.2";
-  const MDE_LAST_CHANGE = "A ticked checkbox inside a note or question block is filled in, not just crossed out. Your theme is saved with your other Appearance settings, so it can follow you to every device. Before that, 2.0.0: Choose a format before you type: bold, a colour, a highlight, a size. It holds until you turn it off or move away, goes on to the next line, and is still there after you delete the text that had it. Typing > or # or - in front of bold or coloured text makes the quote, heading or list instead of leaving the mark. Command+Delete stops at the start of the line you see. Themes: Sakura, 70s Snapshot, Expressive, Paper Cutout, Zine, L33T, Redline and Blueprint, a softer Dark, and Zen Dark for pure black (the swatch-book button, which also turns moving decorations off). Pro mode, in Appearance, keeps only the toolbar buttons that open something. Colours, highlights and the rest work in table cells. In Search actions, type note or question for a tinted block, or a colour: highlight #ffcc00. A blank like _____ stays on the page.";
+  const MDE_VERSION = "2.0.3";
+  const MDE_LAST_CHANGE = "Words on a highlight you pick yourself can be read in every theme: the highlight stays as you picked it and the words turn dark or light. Printing: dark themes print dark on white, ticks, bullets, quote bars and highlights print without Background graphics, and a heading stays with its text. Before that, 2.0.0: Choose a format before you type: bold, a colour, a highlight, a size. It holds until you turn it off or move away, goes on to the next line, and is still there after you delete the text that had it. Typing > or # or - in front of bold or coloured text makes the quote, heading or list instead of leaving the mark. Command+Delete stops at the start of the line you see. Themes: Sakura, 70s Snapshot, Expressive, Paper Cutout, Zine, L33T, Redline and Blueprint, a softer Dark, and Zen Dark for pure black (the swatch-book button, which also turns moving decorations off). Pro mode, in Appearance, keeps only the toolbar buttons that open something. Colours, highlights and the rest work in table cells. In Search actions, type note or question for a tinted block, or a colour: highlight #ffcc00. A blank like _____ stays on the page.";
 
   /* ============================================================================
      Side comments + emoji reactions — the in-document data model (MODULE scope, so
@@ -778,13 +778,47 @@
      (@{s:bg=#cde6c4}), which is unreadable under light ink in dark mode. On screen a palette
      highlight paints through a --mde-hl-* variable (dark mode redefines it in md-editor.css);
      exports and custom hexes keep the literal colour. */
-  const HL_VARS = { "#fff3a3": "--mde-hl-yellow", "#cde6c4": "--mde-hl-green", "#cfe4ff": "--mde-hl-blue", "#ffd6ec": "--mde-hl-pink", "#ffe0bd": "--mde-hl-orange" };
+  const HL_VARS = { __proto__: null, "#fff3a3": "--mde-hl-yellow", "#cde6c4": "--mde-hl-green", "#cfe4ff": "--mde-hl-blue", "#ffd6ec": "--mde-hl-pink", "#ffe0bd": "--mde-hl-orange" };
   // 2.0.0: the text palette the same way. "Blue" (#1f6feb) is 3.5:1 on the dark page and vanishes on a blue
   // one; a dark theme paints the same named hue lighter (--mde-tc-*). The document still says #1f6feb, and
   // copies, exports and light pages show exactly that. A custom colour is painted as picked.
-  const TC_VARS = { "#c0392b": "--mde-tc-red", "#b9770e": "--mde-tc-orange", "#1e7d4f": "--mde-tc-green", "#127d82": "--mde-tc-teal", "#1f6feb": "--mde-tc-blue", "#7b3fb0": "--mde-tc-purple", "#c026a6": "--mde-tc-pink", "#4b5563": "--mde-tc-slate" };
+  const TC_VARS = { __proto__: null, "#c0392b": "--mde-tc-red", "#b9770e": "--mde-tc-orange", "#1e7d4f": "--mde-tc-green", "#127d82": "--mde-tc-teal", "#1f6feb": "--mde-tc-blue", "#7b3fb0": "--mde-tc-purple", "#c026a6": "--mde-tc-pink", "#4b5563": "--mde-tc-slate" };
   function tcPaint(hex) { const v = TC_VARS[String(hex || "").toLowerCase()]; return v ? "var(" + v + ", " + hex + ")" : hex; }
   function hlPaint(hex) { const v = HL_VARS[String(hex || "").toLowerCase()]; return v ? "var(" + v + ", " + hex + ")" : hex; }
+  /* Words on a hand-picked highlight (2.0.3). A palette highlight has a version for dark pages; any other
+     colour is painted as picked, so a pale one under a dark page's light ink could not be read (contrast 1.0).
+     The bed stays; the ink on it changes, and only where it has to. bedInk() says which ink to use on a light
+     page (l) and on a dark one (d), null where the page's own ink reads, and the better ink wherever the page
+     does not decide, as in a table's header (x). The stylesheet picks between them (--hl-l, --hl-d, --hl-x). */
+  const HL_INK = "#1a1a1a", HL_LIGHT = "#ffffff";
+  const colorMemo = new Map(); let colorCx = null;
+  function rgbaOf(c) {   // "#rgb[a]", "#rrggbb[aa]" or a CSS name → [r, g, b, a]; null for anything the browser does not know
+    c = String(c || "").toLowerCase(); if (colorMemo.has(c)) return colorMemo.get(c);
+    let out = null, h = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(c);
+    if (!h && /^[a-z]+$/.test(c) && typeof document !== "undefined") {
+      try {
+        colorCx = colorCx || document.createElement("canvas").getContext("2d");
+        const read = seed => { colorCx.fillStyle = seed; colorCx.fillStyle = c; return colorCx.fillStyle; }, a = read("#010203");
+        if (a === read("#030201")) { h = /^#([0-9a-f]{6})$/.exec(a); if (!h) { const m = a.match(/[\d.]+/g); if (m && m.length === 4) out = m.map(Number); } }
+      } catch (_) {}
+    }
+    if (h) { const x = h[1].length < 5 ? h[1].replace(/./g, "$&$&") : h[1]; out = [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16)).concat(x.length === 8 ? parseInt(x.slice(6), 16) / 255 : 1); }
+    if (colorMemo.size > 400) colorMemo.clear(); colorMemo.set(c, out); return out;
+  }
+  function lumOf(rgb) { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(rgb[0]) + .7152 * f(rgb[1]) + .0722 * f(rgb[2]); }
+  function bedInk(bg) {
+    const c = rgbaOf(bg); if (!c) return null;
+    const cr = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05), over = page => lumOf([0, 1, 2].map(i => c[i] * c[3] + page * (1 - c[3])));
+    const best = bed => cr(bed, .0103) >= 4.5 ? HL_INK : cr(bed, 1) >= 4.5 ? HL_LIGHT : "#000000";   // one of the three always reaches 4.5
+    const onLight = over(255), onDark = over(33);   // .04 and .6: the faintest body ink a light and a dark theme have
+    return { x: c[3] > .6 ? best(onLight) : null, l: cr(onLight, .04) < 4.5 ? best(onLight) : null, d: cr(onDark, .6) < 4.5 ? best(onDark) : null, pale: onDark > .18 };
+  }
+  /* a colour that arrives from another person's editor (presence, cursors) and goes into this page's styles:
+     plain colours only, so a value like url(…) can never make this browser ask some address for a file */
+  function peerColor(v) {
+    v = String(v == null ? "" : v).slice(0, 81).trim(); if (v.length > 80) return null;   // no colour is longer, and a long string is work for everyone else's browser
+    return /^#[0-9a-f]{3,8}$/i.test(v) || /^[a-z]{1,24}$/i.test(v) || /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([\w\s.,%/+-]*\)$/i.test(v) || /^var\(--[\w-]+\)$/.test(v) ? v : null;
+  }
 
   /* Heading links (1.11.0). A heading is addressed by a SLUG of its visible text, so a link
      survives edits elsewhere in the doc (an index would not) and needs no stored id. Host and
@@ -1206,7 +1240,16 @@
       if (m.u === "1") d.push(["text-decoration", "underline"]);
       return d;
     }
-    function applyStyleSpec(el, spec) { for (const [p, v] of styleDecls(spec)) el.style.setProperty(p, p === "background-color" ? hlPaint(v) : p === "color" ? tcPaint(v) : v); }
+    // what a style span looks like on SCREEN (exports use styleDecls as it is): palette colours follow the theme,
+    // and a hand-picked highlight brings the ink its words need (bedInk)
+    function paintDecls(spec) {
+      const d = styleDecls(spec), bg = (d.find(x => x[0] === "background-color") || [])[1], own = (d.find(x => x[0] === "color") || [])[1];
+      const ink = bg && !HL_VARS[bg.toLowerCase()] ? bedInk(bg) : null, c = own && (ink && ink.pale ? own : tcPaint(own));   // on a pale bed, the text colour as picked too
+      const out = d.map(([p, v]) => [p, p === "background-color" ? hlPaint(v) : p === "color" ? c : v]);
+      if (ink) for (const k of ["x", "l", "d"]) out.push(["--hl-" + k, c || ink[k] || "initial"]);   // "initial" also keeps an outer highlight's ink out
+      return out;
+    }
+    function applyStyleSpec(el, spec) { for (const [p, v] of paintDecls(spec)) el.style.setProperty(p, v); }
     function styleSpecToCss(spec) { return styleDecls(spec).map(([p, v]) => p + ":" + v).join(";"); }
     function styleSpecToStr(obj) {  // {c:'red', f:'poppins'} -> "c=red;f=poppins"  (empty values drop)
       return Object.keys(obj).filter(k => obj[k] != null && obj[k] !== "").map(k => k + "=" + obj[k]).join(";");
@@ -2028,7 +2071,7 @@
         else if (t.kind === "code") out += "<code>" + esc(t.inner) + "</code>";
         else if (t.kind === "chip") out += cellChipHtml(t.ctype, t.cval);
         else if (t.kind === "style") {   // a colour / highlight / size span; it showed as raw "@{s:…}" in a cell
-          const css = styleDecls(t.spec).map(([p, v]) => p + ":" + (p === "background-color" ? hlPaint(v) : p === "color" ? tcPaint(v) : v)).join(";");
+          const css = paintDecls(t.spec).map(([p, v]) => p + ":" + v).join(";");
           if (t.inner) out += '<span class="sty" data-sty="' + esc(t.spec) + '" style="' + esc(css) + '">' + cellInlineToHtml(t.inner) + "</span>";
         }
         else if (t.kind === "link") out += "[" + cellInlineToHtml(t.ltext) + "](" + esc(t.url) + ")";
@@ -3891,7 +3934,7 @@
     function losesFormat(was, now, at, n) {
       const by = new Map(), on = it => !!it.fm.b + !!it.fm.em + !!it.fm.del; let seen = -n; for (const it of now) if (!it.zero) { by.set(it.s, it); seen += it.text.length; }
       for (const it of was) if (!it.zero) seen -= it.text.length;
-      return seen > 0 || was.some(it => { const sp = it.zero ? "" : canonSpec(it.st); if (it.zero || !on(it) && !sp) return false; const x = by.get(it.s < at ? it.s : it.s + n); return !x || on(x) < on(it) || canonSpec(x.st) !== sp; });
+      return seen > 0 || was.some(it => { const sp = it.zero ? "" : canonSpec(it.st); if (it.zero || !on(it) && !sp) return false; const x = by.get(it.s < at ? it.s : it.s + n); if (!x && !on(it) && /^[*_~`]$/.test(it.text)) return false;   /* the "**" of a bold being typed in coloured text: it became the mark it was meant as (2.0.3) */ return !x || on(x) < on(it) || canonSpec(x.st) !== sp; });
     }
     function stealsMark(a, b, ins) {
       const L1 = inlineLine(a), L2 = inlineLine(b), c1 = L1.ls + L1.mlen, c2 = L2.ls + L2.mlen; if (L1.plain || L2.plain || a < c1 || b < c2 || /\n/.test(ins)) return false;
@@ -4134,7 +4177,7 @@
       const sb = surface.getBoundingClientRect();
       for (const c of remoteCarets) {
         if (!c) continue;
-        const color = c.color || "var(--mde-green)";
+        const color = peerColor(c.color) || "var(--mde-green)";
         const a = Math.max(0, Math.min(+c.a || 0, text.length));
         const b = (c.b == null) ? a : Math.max(0, Math.min(+c.b || 0, text.length));
         const lo = Math.min(a, b), hi = Math.max(a, b);
@@ -6103,7 +6146,7 @@
         '<a class="mde-link-url mde-chip-card-title" target="_blank" rel="noopener noreferrer">' + esc(linkChipLabel(val)) + "</a>" +
         btn("copen", "Open", "open") + btn("ccopy", "Copy address", "copy") +
         (readOnly ? "" : btn("crename", "Rename chip", "edit") + btn("ctolink", "Turn back into a link", "tolink")) + "</div>";
-      if (p.kind === "youtube" && p.id) html += '<a class="mde-chip-thumb" target="_blank" rel="noopener noreferrer"><img alt="" loading="lazy" src="https://i.ytimg.com/vi/' + encodeURIComponent(p.id) + '/mqdefault.jpg"></a>';
+      if (p.kind === "youtube" && p.id && opts.linkPreviews !== false) html += '<a class="mde-chip-thumb" target="_blank" rel="noopener noreferrer"><img alt="" loading="lazy" src="https://i.ytimg.com/vi/' + encodeURIComponent(p.id) + '/mqdefault.jpg"></a>';
       linkPop.innerHTML = html;
       for (const a of linkPop.querySelectorAll("a")) { if (href) a.href = href; else a.removeAttribute("href"); }
       linkPop.classList.remove("pick"); linkPop.classList.add("open", "card"); placeLinkPop(el);
@@ -9696,6 +9739,9 @@
       const bpx = safeNum(docSpec.sz, 10, 32);
       if (bpx != null) set("--mde-doc-size", bpx + "px");
       if (docSpec.c && (c = safeColor(docSpec.c))) set("--mde-doc-ink", c);
+      // a document that brings its own ink decides for itself whether it is a light page or a dark one (highlights, 2.0.3)
+      const dink = rgbaOf(docSpec.c && safeColor(docSpec.c)), dpg = rgbaOf(docSpec.pg && safeColor(docSpec.pg)); if (dink) surface.dataset.mdeDocink = lumOf(dink) > (dpg ? lumOf(dpg) : .3) ? "light" : "dark"; else delete surface.dataset.mdeDocink;
+      if (dink && dpg) surface.dataset.mdeDocpage = "1"; else delete surface.dataset.mdeDocpage;   // …and with its own page too, everything on it is the document's
       // serif fallback: .ln.h resolves var(--mde-doc-hfont, var(--mde-serif)), so an uninstalled
       // heading family must degrade to serif, not to safeFamily's sans default.
       if (docSpec.hfont && (c = safeFamily(docSpec.hfont, FAMILY_FB_SERIF))) set("--mde-doc-hfont", c);
@@ -10229,6 +10275,9 @@
     function applyDocTheme(id) {
       const t = DOC_THEMES.find(x => x.id === id); if (!t) return;
       const props = {}; for (const k in t.spec) props[k] = t.spec[k];
+      // what an earlier theme had set and this one does not mention goes with it (Night's dark table stayed behind on
+      // Typewriter's white page); a value somebody changed by hand since then is theirs and stays (2.0.3)
+      for (const was of DOC_THEMES) if (was !== t) for (const k in was.spec) if (!(k in t.spec) && was.spec[k] != null && String(docSpec[k]) === String(was.spec[k])) props[k] = null;
       // "Default" clears the box keys too, so Reset means reset — but it is the only one that
       // touches them: a theme is typography and colour, and silently re-flowing someone's column
       // because they tried a palette would be a different, unasked-for edit.
@@ -12225,6 +12274,7 @@
 
     const TAB_ICON_PREFIX = "lucide:";
     const TAB_ICONS = {
+      __proto__: null,
       "file-text": '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
       "file-pen": '<path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/>',
       "notebook-pen": '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
@@ -12580,6 +12630,7 @@
       "origami": '<path d="M12 12V4a1 1 0 0 1 1-1h6.297a1 1 0 0 1 .651 1.759l-4.696 4.025"/><path d="m12 21-7.414-7.414A2 2 0 0 1 4 12.172V6.415a1.002 1.002 0 0 1 1.707-.707L20 20.009"/><path d="m12.214 3.381 8.414 14.966a1 1 0 0 1-.167 1.199l-1.168 1.163a1 1 0 0 1-.706.291H6.351a1 1 0 0 1-.625-.219L3.25 18.8a1 1 0 0 1 .631-1.781l4.165.027"/>',
     };
     const TAB_ICON_TAGS = {
+      __proto__: null,
       "file-text": "page document doc paper draft sheet",
       "file-pen": "draft edit document revise",
       "notebook-pen": "journal notes write diary",

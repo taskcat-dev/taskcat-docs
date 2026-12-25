@@ -19,6 +19,8 @@
   .editor-stage { overflow: auto; padding: 0 24px 24px; }
   .md-surface { max-width: 720px; margin: 0 auto; padding-top: 16px; }
 
+  @media print { nav { display: none; } body { display: block; } }   /* on paper, the document alone */
+
   /* the app's colors and fonts */
   :root {
     --mde-paper: #f4f7fb; --mde-ink: #12263a; --mde-green: #0b5cad; --mde-green-deep: #084a8c; --mde-leaf: #e3eefa;

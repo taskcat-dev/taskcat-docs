@@ -1,5 +1,5 @@
 /* ============================================================================
-   TaskCat Docs, live co-editing (optional). Version 2.0.2
+   TaskCat Docs, live co-editing (optional). Version 2.0.3
    https://github.com/taskcat-dev/taskcat-docs
    MIT License, copyright (c) 2026 TaskCat.
 
@@ -269,6 +269,11 @@
       if (!json) return null;
       try { var abs = Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(json), ydoc); return abs && abs.type === ytext ? abs.index : null; } catch (_) { return null; }
     }
+    // a colour another person sent, for a host to paint with: a plain colour or nothing, never something that loads (2.0.3)
+    function plainColor(v) {
+      v = String(v == null ? "" : v).slice(0, 81).trim();
+      return v.length <= 80 && (/^#[0-9a-f]{3,8}$/i.test(v) || /^[a-z]{1,24}$/i.test(v) || /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([\w\s.,%/+-]*\)$/i.test(v) || /^var\(--[\w-]+\)$/.test(v)) ? v : "#7a7f87";
+    }
     var offCaret = function () {};
     function computeFromAwareness(caretsOnly) {
       if (!awareness) return;
@@ -276,14 +281,14 @@
       var states = awareness.getStates();
       states.forEach(function (state, clientId) {
         if (!state || !state.user) return;
-        peers.push({ id: String(clientId), name: state.user.name, color: state.user.color, self: clientId === awareness.clientID });
+        peers.push({ id: String(clientId), name: state.user.name, color: plainColor(state.user.color), self: clientId === awareness.clientID });
         if (clientId === awareness.clientID) return;   // never draw our own remote caret
         if (!state.cursor) return;                     // peer hasn't placed a caret yet
         var a = state.cursor.a, b = state.cursor.b;
         var ra = resolveRel(state.cursor.ra), rb = resolveRel(state.cursor.rb);
         if (ra != null) { a = ra; b = (rb != null ? rb : ra); }   // the peer's characters, wherever they are now
         if (a == null) return;
-        carets.push({ id: String(clientId), name: state.user.name, color: state.user.color, a: a, b: (b == null ? a : b) });
+        carets.push({ id: String(clientId), name: state.user.name, color: plainColor(state.user.color), a: a, b: (b == null ? a : b) });
       });
       ed.setRemoteCarets(carets);
       if (!caretsOnly) ev.emit("peers", peers);   // presence did not change on a mere text edit
@@ -320,7 +325,7 @@
       if (!awareness) return [];
       var peers = [];
       awareness.getStates().forEach(function (state, clientId) {
-        if (state && state.user) peers.push({ id: String(clientId), name: state.user.name, color: state.user.color, self: clientId === awareness.clientID });
+        if (state && state.user) peers.push({ id: String(clientId), name: state.user.name, color: plainColor(state.user.color), self: clientId === awareness.clientID });
       });
       return peers;
     }

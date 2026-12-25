@@ -90,7 +90,7 @@ Headings, bold, lists, tables, links, checkboxes and quotes are ordinary markdow
 
 There is no tracking and no account. The editor saves a few preferences, such as the theme and zoom, in the browser's `localStorage`.
 
-The editor itself contacts one outside service, YouTube. When somebody pastes a YouTube address, it asks for the video's title, so it can offer to show the link as a chip. Pointing at that chip loads the video's thumbnail. `linkPreviews: false` turns off the title request.
+The editor itself contacts one outside service, YouTube. When somebody pastes a YouTube address, it asks for the video's title, so it can offer to show the link as a chip. Pointing at that chip loads the video's thumbnail. `linkPreviews: false` turns off both.
 
 As on any web page, an image in a document is loaded from wherever its address points.
 

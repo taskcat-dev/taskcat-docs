@@ -36,7 +36,7 @@ Everything is optional.
 | `resolveImageSrc(src)` | Turn a stored image address into one the browser can load. |
 | `fileSearch(query)`, `fileLabel(target)`, `onOpenFile(target)` | Offer your app's own files or pages when somebody types `@`. `fileSearch` returns `[{ id, label, sub? }]`, or a promise of it. |
 | `onOpenLink(href)` | Handle a clicked link yourself. Return `false` to open it in a new tab as usual. |
-| `resolveLink(url, kind)`, `linkPreviews` | Supply a title for a link chip. `linkPreviews: false` stops the editor from asking YouTube for one when a YouTube address is pasted. |
+| `resolveLink(url, kind)`, `linkPreviews` | Supply a title for a link chip. `linkPreviews: false` stops the editor from asking YouTube for a title or a thumbnail. |
 | `paletteCommands()` | Return `[{ id, title, run, group?, keywords? }]` to add your own rows to the command list. |
 | `atCommands` | `[{ name, label?, sub?, run }]`, extra actions on the `@` menu. They appear once two letters of the name are typed. |
 | `onHistory()` | Adds a Version history button that calls this. |
@@ -153,6 +153,17 @@ The dark look has its own set of colors, so yours need setting twice more: once 
 ```
 
 If your app is never dark, call `editor.setTheme("light")`.
+
+A highlight somebody picks keeps the color they picked in every theme. When the text on it would be hard to read, the text turns dark or light instead.
+
+On paper every theme prints dark text on white, without the toolbar and tabs. Two things are up to your page: hide its own menus for print, and if it cuts off what doesn't fit the window (`overflow: hidden` on a box of fixed height), let that box grow, or only the first screenful is printed.
+
+```css
+@media print {
+  .my-sidebar { display: none; }
+  .my-app { height: auto; overflow: visible; }
+}
+```
 
 To color the rest of your page to match a theme, look for `html[data-mde-theme]` and read `--mde-theme-paper`, `--mde-theme-card`, `--mde-theme-ink` and `--mde-theme-line`.
 
