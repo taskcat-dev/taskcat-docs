@@ -10,7 +10,7 @@ A markdown editor for the web that feels like a word processor. The person writi
 - Toolbar, keyboard shortcuts and a searchable list of every command
 - Tables you can edit and resize, checklists, images, callout blocks, colors, fonts and highlights
 - Document tabs, an outline, find and replace, word count
-- Light, dark and eight themes with some personality
+- Eight themes with some personality on top of the plain look, all of them in light and dark
 - Optional extras: comments, suggested edits, and several people typing in one document
 
 ## Quick start
@@ -68,7 +68,7 @@ Every color and font is a CSS variable. Set them on `:root`, after `md-editor.cs
 
 Colors set this way apply to the light look. [The reference](docs/reference.md#themes-and-colors) shows how to set the dark ones.
 
-![The same document in eight themes](docs/themes.png)
+![The same document in eight themes, each in light and dark](docs/themes.png)
 
 The eight themes are on whenever the toolbar or the tabs are. If your app already has a look, pass `themes: false`, and `editor.setTheme("light")` if it is never dark.
 

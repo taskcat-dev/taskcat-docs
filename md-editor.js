@@ -1,5 +1,5 @@
 /* ============================================================================
-   TaskCat Docs, the editor. Version 2.0.3
+   TaskCat Docs, the editor. Version 2.1.0
    https://github.com/taskcat-dev/taskcat-docs
    MIT License, copyright (c) 2026 TaskCat.
 
@@ -53,8 +53,8 @@
    SOFTWARE.
    ============================================================================ */
 
-  const MDE_VERSION = "2.0.3";
-  const MDE_LAST_CHANGE = "Words on a highlight you pick yourself can be read in every theme: the highlight stays as you picked it and the words turn dark or light. Printing: dark themes print dark on white, ticks, bullets, quote bars and highlights print without Background graphics, and a heading stays with its text. Before that, 2.0.0: Choose a format before you type: bold, a colour, a highlight, a size. It holds until you turn it off or move away, goes on to the next line, and is still there after you delete the text that had it. Typing > or # or - in front of bold or coloured text makes the quote, heading or list instead of leaving the mark. Command+Delete stops at the start of the line you see. Themes: Sakura, 70s Snapshot, Expressive, Paper Cutout, Zine, L33T, Redline and Blueprint, a softer Dark, and Zen Dark for pure black (the swatch-book button, which also turns moving decorations off). Pro mode, in Appearance, keeps only the toolbar buttons that open something. Colours, highlights and the rest work in table cells. In Search actions, type note or question for a tinted block, or a colour: highlight #ffcc00. A blank like _____ stays on the page.";
+  const MDE_VERSION = "2.1.0";
+  const MDE_LAST_CHANGE = "Every theme comes in light and dark, and the sun, moon and Match system buttons turn the theme you are wearing instead of taking it off. Expressive has ten color palettes, and its page and words are nearly neutral, so the color is in the accents. Themes has its own button beside them. The wavy line under Expressive's toolbar is the page's edge, round corners included, and short pages do without it. The sidebar's icon stays on one spot, open or closed.";
 
   /* ============================================================================
      Side comments + emoji reactions — the in-document data model (MODULE scope, so
@@ -1058,32 +1058,59 @@
   function paintStill() { const on = mdeStill(), c = document.documentElement.classList; if (c.contains("mde-still") !== on) c.toggle("mde-still", on); }
   try { mdeStillMq.addEventListener("change", () => { if (skinEditors.size) paintStill(); }); } catch (_) {}
 
-  const THEMES = [
-    ["auto", "Match system", null, "Minimal"], ["light", "Light", "light", "Minimal"], ["dark", "Dark", "dark", "Minimal"], ["zen", "Zen Dark", "dark", "Minimal"],
-    ["sakura", "Sakura", "light", "With character"], ["snapshot", "70s Snapshot", "light", "With character"], ["expressive", "Expressive", "light", "With character"], ["cutout", "Paper Cutout", "light", "With character"],
-    ["zine", "Zine", "light", "With character"], ["matrix", "L33T", "dark", "With character"], ["redline", "Redline", "dark", "With character"], ["blueprint", "Blueprint", "dark", "With character"],
+  const LOOKS = [
+    ["plain", "Minimal", null], ["zen", "Zen", "dark"], ["sakura", "Sakura", "light"], ["snapshot", "70s Snapshot", "light"], ["expressive", "Expressive", "light"],
+    ["cutout", "Paper Cutout", "light"], ["zine", "Zine", "light"], ["matrix", "L33T", "dark"], ["redline", "Redline", "dark"], ["blueprint", "Blueprint", "dark"],
   ];
+  const MODES = [["light", "Light"], ["dark", "Dark"], ["auto", "Match system"]];
+  const lookOf = k => LOOKS.find(l => l[0] === k) || LOOKS[0];
+  const themeName = (look, mode) => look === "plain" ? mode : look + (mode === lookOf(look)[2] ? "" : "-" + mode);
+  function themeParts(name) {   // → { look, mode, id }, or null for a name that is none of them
+    const m = /^(?:(light|dark|auto)|([a-z]+)(?:-(light|dark|auto))?)$/.exec(String(name)); if (!m) return null;
+    const look = m[1] ? "plain" : m[2]; if (!m[1] && (look === "plain" || !LOOKS.some(l => l[0] === look))) return null;
+    const mode = m[1] || m[3] || lookOf(look)[2]; return { look, mode, id: themeName(look, mode) };
+  }
+  const themeOf = name => themeParts(name) || themeParts("auto");
+  const isSkin = id => themeOf(id).look !== "plain";   // anything that is not plain light / dark / auto
+
+  const PALETTES = [["grape", "Grape"], ["berry", "Berry"], ["coral", "Coral"], ["tangerine", "Tangerine"], ["honey", "Honey"], ["lime", "Lime"], ["fern", "Fern"], ["lagoon", "Lagoon"], ["sky", "Sky"], ["pebble", "Pebble"]];
   const THEME_KEYS = "wallpaper look color scheme skin";   // palette search words shared by every theme row
-  const themeOf = id => THEMES.find(t => t[0] === id) || THEMES[0];
-  const isSkin = id => { const t = themeOf(id); return t[0] !== t[2] && t[0] !== "auto"; };   // anything that is not plain light / dark / auto
-  /* The page has ONE theme, whichever editor set it: the stored choice, painted here and nowhere else. Its base mode
-     is a class on <html>; its look is a data-mde-theme attribute on <html>, on <body> (menus and dialogs are mounted
-     there) and on the root of every editor that wears themes, and only while such an editor is on the page. */
+  const mdeDarkMq = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+  /* The page has ONE theme, whichever editor set it: the stored choice, painted here and nowhere else. Its mode is a class
+     on <html>; its look is data-mde-theme, data-mde-mode (what "auto" comes to right now) and data-mde-palette on <html>,
+     on <body> (menus and dialogs are mounted there) and on the root of every editor that wears themes, and only while
+     such an editor is on the page. */
   let themeMem = null;               // the choice when the browser refuses localStorage
   const skinEditors = new Map();     // surface → { sync, born, seen }: the editors that wear themes
-  function storedTheme() { try { const v = localStorage.getItem("mde-theme"); if (v) return themeOf(v)[0]; } catch (_) {} return themeMem || "auto"; }
+  function storedTheme() { try { const v = localStorage.getItem("mde-theme"); if (v) return themeOf(v).id; } catch (_) {} return themeMem || "auto"; }
   function storeTheme(name) { themeMem = null; try { name === "auto" ? localStorage.removeItem("mde-theme") : localStorage.setItem("mde-theme", name); } catch (_) { themeMem = name; } }
   // on the page, or just built and about to be put there
   function wearsSkin() { let live = false; for (const [s, x] of skinEditors) if (s.isConnected) { x.seen = true; live = true; } else if (!x.seen && Date.now() - x.born < 5000) live = true; return live; }
-  function pageSkin() { const id = storedTheme(); return isSkin(id) && wearsSkin() ? id : null; }
-  function setSkinAttr(el, id) { if (el && (el.dataset.mdeTheme || null) !== id) { if (id) el.dataset.mdeTheme = id; else delete el.dataset.mdeTheme; } }
+  function pageSkin() {   // what the page wears, or null: { look, mode, palette }
+    const t = themeOf(storedTheme()); if (t.look === "plain" || !wearsSkin()) return null;
+    const p = t.look === "expressive" ? getUserPrefs().palette : null; return { look: t.look, mode: t.mode === "auto" ? (mdeDarkMq && mdeDarkMq.matches ? "dark" : "light") : t.mode, palette: p && p !== PALETTES[0][0] ? p : null };
+  }
+  function setSkinAttr(el, k) {
+    if (!el) return;
+    for (const [a, v] of [["mdeTheme", k && k.look], ["mdeMode", k && k.mode], ["mdePalette", k && k.palette]]) if ((el.dataset[a] || null) !== (v || null)) { if (v) el.dataset[a] = v; else delete el.dataset[a]; }
+  }
+  const skinIsOn = k => { const d = document.documentElement.dataset; return (d.mdeTheme || null) === (k ? k.look : null) && (d.mdeMode || null) === (k ? k.mode : null) && (d.mdePalette || null) === (k ? k.palette : null); };
   function paintTheme() {
-    const r = document.documentElement, base = themeOf(storedTheme())[2], id = pageSkin();
+    const r = document.documentElement, k = pageSkin(), mode = themeOf(storedTheme()).mode, base = k ? k.mode : mode === "auto" ? null : mode;
     for (const m of ["dark", "light"]) if (r.classList.contains("mde-" + m) !== (base === m)) r.classList.toggle("mde-" + m, base === m);
-    setSkinAttr(r, id); setSkinAttr(document.body, id);
+    setSkinAttr(r, k); setSkinAttr(document.body, k);
     paintStill();
     for (const x of skinEditors.values()) x.sync();
   }
+  // a look that matches the system turns with it (the plain look does so in CSS alone)
+  try { mdeDarkMq.addEventListener("change", () => { if (pageSkin() && themeOf(storedTheme()).mode === "auto") paintTheme(); }); } catch (_) {}
+  // another tab of this browser changed them: take its choice, instead of writing this tab's old copy back over it with the
+  // next change made here (2.1.0). Told as "host", so nothing is saved again.
+  try { window.addEventListener("storage", e => {
+    if (e.key && e.key !== "mde-theme" && e.key !== UPREF_KEY) return;
+    upStore.v = null; themeMem = null; if (upStore.subs.size) paintTheme();   // every editor has light and dark, the ones without looks too
+    const snap = getUserPrefs(); upStore.subs.forEach(fn => { try { fn(snap, "host"); } catch (_) {} });
+  }); } catch (_) {}
   const UPREF_HSTYLES = [["light", "Light"], ["serif", "Serif"], ["bold", "Bold"], ["body", "Body"]];
   const UPREF_LH = [["Compact", 1.45], ["Normal", 1.7], ["Relaxed", 1.95]];
   const UPREF_FONTS = [["Default", ""], ["Iowan Old Style", "Iowan Old Style"], ["Charter", "Charter"], ["Palatino", "Palatino"],
@@ -1096,7 +1123,12 @@
     if (UPREF_HSTYLES.some(h => h[0] === p.hstyle)) o.hstyle = p.hstyle;
     if (p.pro === true) o.pro = true;   // 2.0.0: the toolbar's pro mode
     if (p.still === true) o.still = true;   // 2.0.0: nothing moves by itself
-    if (THEMES.some(t => t[0] === p.theme)) o.theme = p.theme;   // 2.0.1: the reader's last pick, "auto" included
+    // 2.0.1: the reader's last pick, "auto" included. A copy of this engine from before 2.1.0 (a tab left open, a machine not
+    // yet updated) drops a name it does not know and then saves what is left, so the look keeps its old name and another
+    // mode than the one it was born in goes beside it: such a copy loses the mode and never the look.
+    const th = typeof p.theme === "string" && themeParts(MODES.some(m => m[0] === p.mode) && isSkin(p.theme) ? themeName(themeOf(p.theme).look, p.mode) : p.theme);
+    if (th) { o.theme = th.look === "plain" ? th.id : th.look; if (o.theme !== th.id) o.mode = th.mode; }
+    if (PALETTES.some(x => x[0] === p.palette)) o.palette = p.palette;   // 2.1.0: Expressive's colours
     const n = (v, lo, hi) => { const x = parseFloat(v); return isFinite(x) && x >= lo && x <= hi ? x : null; };
     let x;
     if ((x = n(p.size, 12, 28)) != null) o.size = Math.round(x * 2) / 2;
@@ -1115,20 +1147,24 @@
   function commitUserPrefs(next, origin) {
     upStore.v = upClean(next);
     try { localStorage.setItem(UPREF_KEY, JSON.stringify(upStore.v)); } catch (_) {}
-    paintStill();
+    paintStill(); if (skinEditors.size && !skinIsOn(pageSkin())) paintTheme();   // another palette
     const snap = Object.assign({}, upStore.v);
     upStore.subs.forEach(fn => { try { fn(snap, origin); } catch (_) {} });
     return snap;
   }
   function setUserPrefs(patch, origin) {
     // null/"" clears a key; an INVALID value is ignored, never allowed to wipe the good one there
+    // the mode by itself turns the look that is on; without one (null) the look goes back to the mode it was born in
+    if (patch && "mode" in patch && !("theme" in patch)) { const { mode, ...rest } = patch, look = themeOf(storedTheme()).look; patch = mode && !MODES.some(m => m[0] === mode) ? rest : Object.assign(rest, { theme: themeName(look, mode || lookOf(look)[2] || "auto") }); }
     const cur = getUserPrefs(), clean = upClean(patch);
+    if (patch && "theme" in patch && !patch.theme) delete cur.mode;
+    if (clean.theme) { delete cur.mode; if (clean.mode) cur.mode = clean.mode; }   // the two are one choice
     for (const k in (patch || {})) { if (patch[k] == null || patch[k] === "") delete cur[k]; else if (k in clean) cur[k] = clean[k]; }
     wearPref(clean); return commitUserPrefs(cur, origin || "user");
   }
   function replaceUserPrefs(p, origin) { const c = upClean(p); wearPref(c); return commitUserPrefs(c, origin || "host"); }
 
-  function wearPref(c) { if (c.theme && c.theme !== storedTheme()) { storeTheme(c.theme); paintTheme(); } }
+  function wearPref(c) { const id = c.theme && (c.mode ? themeName(c.theme, c.mode) : c.theme); if (id && id !== storedTheme()) { storeTheme(id); paintTheme(); } }
 
   function makeEditor(surface, opts) {
     opts = opts || {};
@@ -7151,45 +7187,70 @@
     // stays in that page's colours unless it asks (opts.themes:true); opts.themes:false keeps a full editor with a
     // fixed look to light / dark / auto. Such an editor reports a stored theme as its base mode.
     const themesOn = opts.themes == null ? !!opts.toolbar : !!opts.themes;
-    function getTheme() { const id = storedTheme(); return themesOn || !isSkin(id) ? id : themeOf(id)[2]; }
-    function themeList() { return themesOn ? THEMES : THEMES.slice(0, 3); }
+    function getTheme() { const t = themeOf(storedTheme()); return themesOn ? t.id : t.mode; }
+    function lookList() { return themesOn ? LOOKS : LOOKS.slice(0, 1); }
+    // for hosts: the plain modes, then every look in the mode it was born in, each with its name in the other modes
+    function listThemes() {
+      const modes = k => ({ light: themeName(k, "light"), dark: themeName(k, "dark"), auto: themeName(k, "auto") });
+      return [MODES[2], MODES[0], MODES[1]].map(m => ({ id: m[0], name: m[1], mode: m[0] === "auto" ? null : m[0], look: "plain", modes: modes("plain") }))
+        .concat(lookList().slice(1).map(l => ({ id: l[0], name: l[1], mode: l[2], look: l[0], modes: modes(l[0]) })));
+    }
     function setTheme(name) {
-      name = themeOf(name)[0];   // an unknown name is "auto"
-      storeTheme(name); paintTheme();
+      name = themeOf(name).id;   // an unknown name is "auto"
+      storeTheme(name); paintTheme(); name = getTheme();
       if (typeof opts.onThemeChange === "function") { try { opts.onThemeChange(name, isDark() ? "dark" : "light"); } catch (_) {} }
     }
     // a person's own pick, from any control here: setTheme alone is a host's call and stays out of their preferences
     function pickTheme(name) { setTheme(name); setUserPrefs({ theme: storedTheme() }); }
+    // Light and dark is one switch and the look another (2.1.0): turning either leaves the other where it was
+    function setThemeMode(mode) { if (MODES.some(m => m[0] === mode)) setTheme(themeName(themeOf(storedTheme()).look, mode)); }   // the look stays, also when this editor cannot show it
+    function pickMode(mode) { pickTheme(themeName(themeOf(storedTheme()).look, mode)); }
+    function pickLook(look) { pickTheme(themeName(look, themeOf(storedTheme()).mode)); }
+    function pickPalette(id) { if (themeOf(getTheme()).look !== "expressive") pickLook("expressive"); setUserPrefs({ palette: id }); }
+    const curPalette = () => getUserPrefs().palette || PALETTES[0][0];
 
     function syncSkin() {
       const root = surface.closest && surface.closest(".mde-tabs") || surface.parentElement; if (root) setSkinAttr(root, themesOn ? pageSkin() : null);
-      const id = themesOn && pageSkin(); followReading(id === "redline" || id === "expressive" ? id : null);
+      const k = themesOn && pageSkin(), id = k && k.look; followReading(id === "redline" || id === "expressive" ? id : null);
     }
 
     let readStop = null;
+
     function readingWave(cls, upright, W, H, T) {   // W: one wave's length, H: how far it swings, T: its thickness, all px
-      const NS = "http://www.w3.org/2000/svg", el = document.createElementNS(NS, "svg"), mk = (n, c) => { const k = document.createElementNS(NS, n); k.setAttribute("class", c); el.appendChild(k); return k; };
-      el.setAttribute("class", "mde-wave " + cls); el.setAttribute("aria-hidden", "true"); el.style.setProperty("--mde-wave-t", T + "px");
-      const rest = mk("path", "mde-wave-rest"), done = mk("path", "mde-wave-done"), stop = mk("circle", "mde-wave-stop"), c = H + T / 2 + .5, r = T / 2, pt = (a, b) => upright ? b.toFixed(2) + " " + a.toFixed(2) : a.toFixed(2) + " " + b.toFixed(2);
-      let len = -1, full = 0;
-      return { el, set(n, at) {   // n: the whole line, at: how much of it is read
-        n = Math.round(n); if (n < W) { el.style.display = "none"; return; } el.style.display = "";
-        if (n !== len) {
-          len = n; el.setAttribute(upright ? "height" : "width", n); el.setAttribute(upright ? "width" : "height", 2 * c);
-          let d = "M" + pt(r, c - H), h = W / 2, y = -H; for (let x = r; x < n - r; x += h) { d += "C" + pt(x + h * .3642, c + y) + " " + pt(x + h * .6358, c - y) + " " + pt(x + h, c - y); y = -y; }
-          done.setAttribute("d", d); full = done.getTotalLength(); stop.setAttribute(upright ? "cx" : "cy", c); stop.setAttribute(upright ? "cy" : "cx", n - r); stop.setAttribute("r", Math.max(1.2, T * .28));
+      const NS = "http://www.w3.org/2000/svg", TURN = 1.215, BACK = .9, el = document.createElementNS(NS, "svg"), mk = (n, c) => { const k = document.createElementNS(NS, n); k.setAttribute("class", c); el.appendChild(k); return k; };
+      el.setAttribute("class", "mde-wave off " + cls); el.setAttribute("aria-hidden", "true"); el.style.setProperty("--mde-wave-t", T + "px");
+      const sheet = upright ? null : mk("path", "mde-wave-sheet"), rest = mk("path", "mde-wave-rest"), done = mk("path", "mde-wave-done"), stop = mk("circle", "mde-wave-stop"), c = H + T / 2 + .5, r = T / 2;
+      let key = "", full = 0, drawn = 1, n = 0, arc = 0, back = 0, S = { x: 0, R: 0, right: false }; el.style.setProperty("--mde-wave-c", c + "px");
+      const at2 = (x, y) => x.toFixed(2) + " " + y.toFixed(2), end = () => n - back;   // end(): where the straight part stops
+      const pt = (a, b) => {
+        if (upright) return at2(c + b, a);
+        const t = a < arc ? TURN * (1 - a / arc) : S.right && a > end() ? BACK * (a - end()) / back : 0, x = S.x - arc + a, q = S.R - b;
+        return !t ? at2(x, c + b) : a < arc ? at2(S.x - q * Math.sin(t), c + S.R - q * Math.cos(t)) : at2(S.x - arc + end() + q * Math.sin(t), c + S.R - q * Math.cos(t));
+      };
+      const along = (a, z, f) => { let d = ""; for (let k = Math.max(1, Math.ceil((z - a) / 1.5)), i = 1; i <= k; i++) { const s = a + (z - a) * i / k; d += "L" + pt(s, f(s)); } return d; };   // a line in short steps, for the bends
+      return { el, c, set(len, at, shape) {   // len: the straight part, at: how much of the whole is read, from 0 to 1 (null: too short a page to follow)
+        len = Math.round(len); if (shape) S = shape; arc = S.R * TURN; back = S.right ? S.R * BACK : 0; n = arc + len + back;
+        if (len < W) { el.style.display = "none"; return; } el.style.display = ""; el.classList.toggle("off", at == null);
+        const k = [len, S.x, S.R, S.right].join(); if (k !== key) {
+          key = k; const w = S.x + len + (S.right ? S.R : 0); el.setAttribute(upright ? "height" : "width", upright ? n : w); el.setAttribute(upright ? "width" : "height", 2 * c);
+          const h = W / 2, crest = arc ? arc - W / 4 : r, swing = s => -H * Math.cos(Math.PI * (s - crest) / h); let d = "M" + pt(r, swing(r)), x = r, y = -H;
+          if (arc) { x = crest + h; d += along(r, x, swing); y = H; }
+          for (; x < n - r; x += h) { d += x >= arc && x + h <= end() ? "C" + pt(x + h * .3642, y) + " " + pt(x + h * .6358, -y) + " " + pt(x + h, -y) : along(x, Math.min(x + h, S.right ? n - r : x + h), swing); y = -y; }
+          drawn = (S.right ? n - r : x) - r; done.setAttribute("d", d); full = done.getTotalLength(); const [sx, sy] = pt(n - r, 0).split(" "); stop.setAttribute("cx", sx); stop.setAttribute("cy", sy); stop.setAttribute("r", Math.max(1.2, T * .28));
+          if (sheet) sheet.setAttribute("d", S.R ? "M0 " + c + "h" + S.R + "a" + S.R + " " + S.R + " 0 0 0 " + -S.R + " " + S.R + "z" + (S.right ? "M" + w + " " + c + "h" + -S.R + "a" + S.R + " " + S.R + " 0 0 1 " + S.R + " " + S.R + "z" : "") : "");
         }
-        const waves = Math.ceil((n - 2 * r) / (W / 2)) * (W / 2), x = Math.max(Math.min(W * 1.5, n / 2), Math.min(n, at)), end = x >= n - T * 1.5;
-        done.style.strokeDasharray = ((end ? n - 2 * r : x - r) / waves * full).toFixed(1) + " " + (full + 9).toFixed(0);
-        rest.setAttribute("d", end ? "" : "M" + pt(x + T * 1.6, c) + "L" + pt(n - r, c)); stop.style.display = end ? "none" : "";
+        if (at == null) { rest.setAttribute("d", upright ? "M" + pt(r, 0) + "L" + pt(n - r, 0) : ""); return; }
+        const x = Math.max(Math.min(arc ? arc + W : W * 1.5, n / 2), Math.min(n, at * n)), whole = x >= n - T * 1.5, z = x + T * 1.6, line = z < n - r;
+        done.style.strokeDasharray = ((whole ? n - 2 * r : x - r) / drawn * full).toFixed(1) + " " + (full + 9).toFixed(0);
+        rest.setAttribute("d", whole || !line ? "" : "M" + pt(z, 0) + (z < end() ? "L" + pt(Math.min(n - r, end()), 0) : "") + (S.right ? along(Math.max(z, end()), n - r, () => 0) : "")); stop.style.display = whole ? "none" : "";
       } };
     }
     function followReading(kind) {
       if ((kind || null) === (readStop ? readStop.kind : null)) { if (readStop) readStop.kick(); return; }
       if (readStop) { readStop.off(); readStop = null; }
       if (!kind) return;
-      const wave = kind === "expressive" ? readingWave("mde-wave-bar", false, 30, 2.4, 5) : null, side = wave ? readingWave("mde-wave-side", true, 17, 1.7, 3) : null;
-      let raf = 0;
+      const wave = kind === "expressive" ? readingWave("mde-wave-bar", false, 30, 2.4, 5) : null, side = wave ? readingWave("mde-wave-side", true, 17, 1.7, 3) : null, page0 = surface.closest(".mde-tab-stage");
+      let raf = 0, far = false, stageW = -1, R = 0;
       const kick = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; place(); }); };
       const place = () => {
         if (!surface.isConnected) return;
@@ -7199,12 +7260,19 @@
         const page = mdeIsPage(sc), r = page ? { top: 0, bottom: window.innerHeight } : sc.getBoundingClientRect();
         let last = surface.lastElementChild; while (last && last.classList.contains("cmh")) last = last.previousElementSibling;
         if (!last) return;
-        const done = sc.scrollTop, left = Math.max(0, last.getBoundingClientRect().bottom - r.bottom), read = done + left > 4 ? done / (done + left) : 0;
-        if (barEl && !wave) barEl.style.setProperty("--mde-read", read.toFixed(4));
+        const done = sc.scrollTop, below = last.getBoundingClientRect().bottom - r.bottom, left = Math.max(0, below), read = done + left > 4 ? done / (done + left) : 0;
+
+        far = done + below >= Math.max(600, r.bottom - r.top) * (far ? .85 : 1);
+        if (barEl && !wave) { barEl.style.setProperty("--mde-read", read.toFixed(4)); barEl.style.setProperty("--mde-read-on", far ? "1" : "0"); }
         if (barEl && wave) {
+          const tabbed = root && barEl.parentElement === root && page0, bw = (tabbed ? root : barEl).clientWidth; let x = 0, right = false;   // tabs: the line is the top edge of the page, which starts where the sidebar ends
+          if (tabbed) {
+            x = page0.getBoundingClientRect().left - root.getBoundingClientRect().left - root.clientLeft; const sw = page0.offsetWidth; right = page0.offsetWidth - page0.clientWidth < 4;   // a scrollbar that takes room squares the right shoulder off
+            if (sw !== stageW) { stageW = sw; R = parseFloat(getComputedStyle(page0).getPropertyValue("--rr")) || 0; }
+          } else wave.el.style.top = barEl.offsetTop + barEl.offsetHeight - wave.c + "px";
           if (wave.el.previousElementSibling !== barEl) barEl.after(wave.el);
-          const w = barEl.clientWidth - 32; if (!root || barEl.parentElement !== root) wave.el.style.top = barEl.offsetTop + barEl.offsetHeight + "px";
-          wave.set(w, read * w);
+          wave.el.style.marginLeft = x + "px"; right = right && R > 0;
+          const from = R || 16; wave.set(bw - x - from - (right ? R : 16), far ? read : null, { x: from, R, right });
         }
         if (!box) return;
         const links = [...box.querySelectorAll(".mde-tab-hlink")], i = links.findIndex(x => x.classList.contains("active")), hs = i < 0 ? [] : headings.length === links.length && headings[i].el.isConnected ? headings : collectHeadings();
@@ -7215,28 +7283,29 @@
         else if (done + left > 4) { const from = done + a - line, to = done + left; f = to > from ? (done - from) / (to - from) : 1; }   // the last heading: full when the last line is in view
         f = Math.max(0, Math.min(1, f));
         const y = Math.round(mid(i) + f * ((links[i + 1] ? mid(i + 1) : box.offsetHeight) - mid(i)));
-        if (!side) { box.style.setProperty("--mde-read-y", y + "px"); return; }
+        if (!side) { box.style.setProperty("--mde-read-y", (far ? y : 0) + "px"); return; }
         if (side.el.parentElement !== box) box.appendChild(side.el);
-        side.set(box.clientHeight, y);
+        side.set(box.clientHeight, far ? y / Math.max(1, box.clientHeight) : null);
       };
-      const ro = window.ResizeObserver ? new ResizeObserver(kick) : null; if (ro) ro.observe(surface);
+      const ro = window.ResizeObserver ? new ResizeObserver(es => { if (wave && es.some(e => e.target === page0)) place(); else kick(); }) : null; if (ro) { ro.observe(surface); if (page0) ro.observe(page0); }   // the page's own width: at once, so the line stays on its corner while the sidebar slides
+      const fresh = () => { far = false; kick(); }; surface.addEventListener("mde-doc", fresh);   // another document: the leeway is for typing in one
       window.addEventListener("scroll", kick, true); window.addEventListener("resize", kick);
       activeHeadingListeners.push(kick); outlineListeners.push(kick);
       readStop = { kind, kick, off() {
         if (wave) { wave.el.remove(); side.el.remove(); }
-        window.removeEventListener("scroll", kick, true); window.removeEventListener("resize", kick); if (ro) ro.disconnect(); if (raf) cancelAnimationFrame(raf);
+        surface.removeEventListener("mde-doc", fresh); window.removeEventListener("scroll", kick, true); window.removeEventListener("resize", kick); if (ro) ro.disconnect(); if (raf) cancelAnimationFrame(raf);
         for (const l of [activeHeadingListeners, outlineListeners]) { const k = l.indexOf(kick); if (k >= 0) l.splice(k, 1); }
-        if (barEl) barEl.style.removeProperty("--mde-read"); const b = surface.closest(".mde-tabs"), o = b && b.querySelector(".mde-tab-outline"); if (o) o.style.removeProperty("--mde-read-y");
+        if (barEl) { barEl.style.removeProperty("--mde-read"); barEl.style.removeProperty("--mde-read-on"); } const b = surface.closest(".mde-tabs"), o = b && b.querySelector(".mde-tab-outline"); if (o) o.style.removeProperty("--mde-read-y");
       } };
       kick();
     }
     if (themesOn) {
       skinEditors.set(surface, { sync: syncSkin, born: Date.now(), seen: false });
-      surface.addEventListener("focus", () => { if (pageSkin() !== (document.documentElement.dataset.mdeTheme || null)) paintTheme(); });   // put back on a page another editor has painted plain
+      surface.addEventListener("focus", () => { if (!skinIsOn(pageSkin())) paintTheme(); });   // put back on a page another editor has painted plain
     }
     function prefersDark() { return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); }
-    function isDark() { const r = document.documentElement; return r.classList.contains("mde-dark") || (getTheme() === "auto" && !r.classList.contains("mde-light") && prefersDark()); }
-    function toggleTheme() { pickTheme(isDark() ? "light" : "dark"); }
+    function isDark() { const r = document.documentElement; return r.classList.contains("mde-dark") || (themeOf(storedTheme()).mode === "auto" && !r.classList.contains("mde-light") && prefersDark()); }
+    function toggleTheme() { pickMode(isDark() ? "light" : "dark"); }
     paintTheme(); syncSkin();   // honor a prior choice; "auto" is a no-op
 
     const pal = document.createElement("div"); pal.className = "mde-cmdpal"; document.body.appendChild(pal);
@@ -7376,8 +7445,16 @@
           keywords: id + " " + CALLOUTS[id][4] + " callout block box admonition card", ico: '<span class="mde-cmd-ico mde-co-dot" data-co="' + id + '">' + calloutIcon(id) + "</span>", qonly: i > 1 }));
       }
       add("zoom", "Zoom…", "View", () => pushSub("Zoom", ZOOM_STEPS.map(z => subItem("zoom-" + Math.round(z * 100), Math.round(z * 100) + "%" + (z === zoom ? "  ✓" : ""), () => setZoom(z)))), "scale magnify view");
-      add("theme", "Theme…", "View", () => pushSub("Theme", themeList().map(t => subItem("theme-" + t[0], t[1] + (getTheme() === t[0] ? "  ✓" : ""), () => pickTheme(t[0])))), "light dark system night " + THEME_KEYS);
-      themeList().forEach(t => c.push({ id: "theme-" + t[0], title: t[1] + (t[0] === "auto" ? " (theme)" : " theme"), group: "View", run: () => pickTheme(t[0]), keywords: THEME_KEYS, qonly: true }));
+      { const now = themeOf(getTheme()), tick = on => on ? "  ✓" : "";
+        const looks = themesOn ? LOOKS.map(l => ({ id: "look-" + l[0], title: l[1], on: now.look === l[0], run: () => pickLook(l[0]) })) : [], modes = MODES.map(m => ({ id: "theme-" + m[0], title: m[1], on: now.mode === m[0], run: () => pickMode(m[0]) }));
+        add("theme", "Theme…", "View", () => pushSub("Theme", modes.concat(looks).map(x => subItem(x.id, x.title + tick(x.on), x.run))), "light dark system night " + THEME_KEYS);
+        looks.forEach(x => c.push({ id: x.id, title: x.title + " theme", group: "View", run: x.run, keywords: THEME_KEYS, qonly: true }));
+        if (themesOn) LOOKS.slice(1).forEach(l => MODES.slice(0, 2).forEach(m => c.push({ id: "look-" + l[0] + "-" + m[0], title: l[1] + " theme, " + m[0], group: "View", run: () => pickTheme(themeName(l[0], m[0])), keywords: THEME_KEYS, qonly: true })));   // "zen dark", "sakura dark"
+        modes.forEach(x => c.push({ id: x.id, title: x.title + (x.id === "theme-auto" ? " (light and dark)" : " mode"), group: "View", run: x.run, keywords: "night day " + THEME_KEYS, qonly: true }));
+        if (themesOn) {
+          add("palette", "Expressive colors…", "View", () => pushSub("Expressive colors", PALETTES.map(x => subItem("palette-" + x[0], x[1] + tick(now.look === "expressive" && curPalette() === x[0]), () => pickPalette(x[0])))), "palette hue material " + THEME_KEYS);
+          PALETTES.forEach(x => c.push({ id: "palette-" + x[0], title: "Expressive: " + x[1], group: "View", run: () => pickPalette(x[0]), keywords: "palette hue " + THEME_KEYS, qonly: true }));
+        } }
       if (!(mdeStillMq && mdeStillMq.matches)) add("motion", getUserPrefs().still ? "Turn on motion" : "Turn off motion (petals, rain, spinning shapes)", "View", () => setUserPrefs({ still: getUserPrefs().still ? null : true }), "animation animated moving still reduce calm dizzy accessibility petals rain spin wiggle");
       if (toolbarEnabled) add("promode", getUserPrefs().pro ? "Turn off pro mode (full toolbar)" : "Pro mode (toolbar without the shortcut buttons)", "View", () => setUserPrefs({ pro: getUserPrefs().pro ? null : true }), "toolbar minimal compact simple hide buttons shortcuts");
       add("date", "Insert today's date", "Insert", () => { const cell = activeCell(); if (cell) { cellPutChip(cell, cellRange(cell), "@{date:" + todayISO() + "}"); return; } const s = readSel() || [selA, selB]; const tok = "@{date:" + todayISO() + "}"; edit(s[0], s[1], tok, s[0] + tok.length, "chip"); }, "today calendar");
@@ -8434,13 +8511,22 @@
       document.body.appendChild(cmtPill);
       return cmtPill;
     }
-    function hidePill() { if (cmtPill) cmtPill.classList.remove("open"); }
+
+    const PILL_WAIT = 250;
+    let pillTimer = 0, pillKey = "", pillMoved = 0, pillDown = false;   // pillKey: the selection it is shown for, or is waiting on
+    function hidePill() { clearTimeout(pillTimer); pillTimer = 0; pillKey = ""; if (cmtPill) cmtPill.classList.remove("open"); }
+    function pillSoon() { clearTimeout(pillTimer); pillTimer = setTimeout(() => { pillTimer = 0; if (!pillDown) showPill(); }, Math.max(0, PILL_WAIT - (performance.now() - pillMoved))); }
     function cmtSelRefresh() {
       if (!commentsEnabled || readOnly) { hidePill(); return; }
       if (selB <= selA || selInCell()) { hidePill(); return; }
       // 1.25.0: record the selection BEFORE looking for somewhere to draw the pill, so ⌘⌥M and the
       // palette's "Add comment" (which read pillSel) never act on a stale, earlier selection.
       pillSel = [selA, selB];
+      const key = selA + "," + selB; if (key === pillKey) return;   // told again about the same one
+      hidePill(); pillKey = key; pillMoved = performance.now(); pillSoon();
+    }
+    function showPill() {
+      if (!surface.isConnected || selInCell() || pillKey !== selA + "," + selB) { hidePill(); return; }   // it went on without a word: an edit, an undo
       // A selection that ends on a blank line (a drag past a paragraph's end, Shift+Down, a
       // triple-click) has no caret box at selB, which hid the pill for nearly every
       // multi-paragraph selection. Measure at the last character before the trailing newlines.
@@ -8551,6 +8637,11 @@
       }, true);
       document.addEventListener("keydown", e => { if (e.key === "Escape") { hidePill(); closeComposer(); if (reactionPicker) reactionPicker.close(); } });
       if (stage) stage.addEventListener("scroll", hidePill);
+      // a mouse button going down and up (a finger has no such thing: its selection handles are the system's). The release can be
+      // missed outside the window, so a move with no button down counts as one.
+      const pillUp = () => { if (!pillDown) return; pillDown = false; if (pillKey && !(cmtPill && cmtPill.classList.contains("open"))) pillSoon(); };
+      document.addEventListener("mousedown", e => { if (e.button === 0) pillDown = true; }, true); document.addEventListener("mouseup", pillUp, true);
+      document.addEventListener("mousemove", e => { if (pillDown && !(e.buttons & 1)) pillUp(); }, { passive: true });
       document.addEventListener("mousemove", e => { if (!cmtRoot || cmtHoverRaf) return; const x = e.clientX, y = e.clientY; cmtHoverRaf = requestAnimationFrame(() => { cmtHoverRaf = 0; cmtHoverAt(x, y); }); }, { passive: true });
     }
 
@@ -10046,10 +10137,9 @@
       const rulH = Math.round(rulerEl.getBoundingClientRect().height);
       const host = surface.parentElement || surface;
       host.style.setProperty("--mde-toc-below-top", (barH + rulH + 10) + "px");
-      // makeTabs' topbar mode docks the rail-reveal handle at the ROW's top (7px), which is
-      // exactly where the ruler sits — the ruler (z 52) painted over it and hid the only way to
-      // open the tabs on a phone. The row gets the ruler's height so the handle can clear it.
-      const row = surface.closest && surface.closest(".mde-tab-row");
+      // On a phone the ruler takes the page's whole width, so the sidebar's button and its drawer start
+      // below it: the row gets the ruler's height. (Wide, the button stands beside the ruler: clearReveal.)
+      const row = surface.closest && (surface.closest(".mde-tab-row") || surface.closest(".mde-tabs"));   // no row without the engine's toolbar
       if (row) row.style.setProperty("--mde-ruler-h", (rulerEl.classList.contains("on") ? rulH : 0) + "px");
     }
     function showRulerReadout(el, label, value) {
@@ -10229,7 +10319,8 @@
       else if (rulerEl) rulerEl.classList.remove("on");
       if (rulerOn) syncRuler();
       else if (surface.parentElement) surface.parentElement.style.removeProperty("--mde-toc-below-top");
-      if (!rulerOn) { const row = surface.closest && surface.closest(".mde-tab-row"); if (row) row.style.removeProperty("--mde-ruler-h"); }
+      if (!rulerOn) { const row = surface.closest && (surface.closest(".mde-tab-row") || surface.closest(".mde-tabs")); if (row) row.style.removeProperty("--mde-ruler-h"); }
+      surface.dispatchEvent(new CustomEvent("mde-ruler"));   // the tabs' sidebar button makes room for it
     }
     function isRulerVisible() { return !!rulerOn && !readOnly; }
     // Pre-clamp before writing to %%doc:%%, because safeNum REJECTS an out-of-range value instead
@@ -10697,7 +10788,7 @@
     const PAGE_PROPS = ["--mde-paper", "--mde-tb-bg", "--mde-ink", "--mde-tab-bg", "background-color"];
     function applyUserPage() {
       const root = pageRoot(); if (!root) return;
-      if (themesOn && surface.isConnected && pageSkin() !== (document.documentElement.dataset.mdeTheme || null)) paintTheme();   // put on the page after another editor had painted it plain
+      if (themesOn && surface.isConnected && !skinIsOn(pageSkin())) paintTheme();   // put on the page after another editor had painted it plain
       syncSkin();
       if (root.dataset.mdeTheme) { PAGE_PROPS.forEach(pp => root.style.removeProperty(pp)); delete root.dataset.mdePage; return; }   // a theme brings its own page; the pick waits for Light / Dark
       const up = getUserPrefs(), mode = isDark() ? "dark" : "light";
@@ -10708,7 +10799,7 @@
       root.style.setProperty("background-color", sw[2]);
       root.dataset.mdePage = sw[0];
     }
-    function applyUserPrefsNow() { applyDocVars(text.split("\n")); applyDocBox(true); applyUserPage(); applyPro(); if (apEl && apEl.classList.contains("open")) apRefresh(); if (thEl && thEl.classList.contains("open")) paintMotion(); }
+    function applyUserPrefsNow() { applyDocVars(text.split("\n")); applyDocBox(true); applyUserPage(); applyPro(); if (apEl && apEl.classList.contains("open")) apRefresh(); if (thEl && thEl.classList.contains("open")) paintThemeCards(); if (barRefresh) barRefresh(); }
     const onPrefs = (p, origin) => {
       applyUserPrefsNow();
       if (origin === "user" && typeof opts.onUserPrefsChange === "function") { try { opts.onUserPrefsChange(p); } catch (_) {} }
@@ -10717,11 +10808,11 @@
     const apTeardown = [];
     apTeardown.push(() => { if (pickClose) pickClose(false); linkPop.remove(); chipHint.remove(); window.removeEventListener("scroll", chipHintScroll, true); });   // the body-mounted link bubble/picker
     apTeardown.push(() => followReading(null));
-    apTeardown.push(() => { if (skinEditors.has(surface)) setSkinAttr(surface.closest && surface.closest(".mde-tabs") || surface.parentElement, null); if (skinEditors.delete(surface) && !pageSkin()) for (const el of [document.documentElement, document.body]) setSkinAttr(el, null); });
+    apTeardown.push(() => { if (skinEditors.has(surface)) setSkinAttr(surface.closest && surface.closest(".mde-tabs") || surface.parentElement, null); if (skinEditors.delete(surface) && !pageSkin()) paintTheme(); });   // the page goes back to plain, its light or dark class too
     apTeardown.push(closeComposer);   // its pending highlight is page-global (1.20.1)
     upStore.subs.add(onPrefs); apTeardown.push(() => upStore.subs.delete(onPrefs));
     if (opts.userPrefs && typeof opts.userPrefs === "object") replaceUserPrefs(opts.userPrefs, "host");
-    try { const mo = new MutationObserver(applyUserPage); mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-mde-theme"] }); apTeardown.push(() => mo.disconnect()); } catch (_) {}
+    try { const mo = new MutationObserver(applyUserPage); mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-mde-theme", "data-mde-mode", "data-mde-palette"] }); apTeardown.push(() => mo.disconnect()); } catch (_) {}
     try { const mq = window.matchMedia("(prefers-color-scheme: dark)"); mq.addEventListener("change", applyUserPage); apTeardown.push(() => mq.removeEventListener("change", applyUserPage)); } catch (_) {}
     // a tab shell may attach the surface a beat after makeEditor returns, so paint again then
     applyUserPage(); try { requestAnimationFrame(applyUserPage); } catch (_) {}
@@ -10751,7 +10842,10 @@
     function apRefresh() {
       if (!apEl) return;
       const up = getUserPrefs(), mode = isDark() ? "dark" : "light";
-      const body = apEl.querySelector(".mde-ap-body"); body.textContent = "";
+      // the panel is drawn anew: keep the place it was scrolled to, and the keyboard where it was
+      const body = apEl.querySelector(".mde-ap-body"), at = body.contains(document.activeElement) ? document.activeElement : null, was = body.scrollTop, rowsOf = () => [...body.children], kids = r => [...r.querySelectorAll("button, input")];
+      const row = at && rowsOf().find(r => r.contains(at)), name = r => { const l = r.querySelector(".mde-ap-lab"); return l ? l.firstChild.textContent : ""; }, back = row ? [name(row), kids(row).indexOf(at)] : null;
+      body.textContent = "";
       // text size — A / A with the live readout between, like Books
       const sz = document.createElement("div"); sz.className = "mde-ap-size";
       const step = d => { const cur = apBaseSize(); const nx = Math.max(12, Math.min(28, cur + d)); setUserPrefs({ size: nx }); };
@@ -10764,7 +10858,7 @@
       sz.appendChild(small); sz.appendChild(read); sz.appendChild(big);
       body.appendChild(sz);
       // theme (2.0.0): the same cards as the toolbar's picker
-      if (themesOn) body.appendChild(apRow("Theme", themeGrid(true)));
+      if (themesOn) { body.appendChild(apRow("Light and dark", modeSwitch())); body.appendChild(apRow("Theme", themeGrid())); }
       body.appendChild(motionRow());
       // the toolbar: everything, or only the buttons that open something
       if (toolbarEnabled) body.appendChild(apRow("Toolbar", apSeg([{ value: "", label: "Full" }, { value: "pro", label: "Pro" }], up.pro ? "pro" : "", v => setUserPrefs({ pro: v ? true : null })), "pro hides what a shortcut does"));
@@ -10786,7 +10880,7 @@
         list.appendChild(b);
       });
       body.appendChild(apRow("Font", list));
-      requestAnimationFrame(() => { const on = list.querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest" }); });
+      requestAnimationFrame(() => { const on = list.querySelector(".on"); if (on) list.scrollTop = Math.max(0, on.offsetTop - list.offsetTop - (list.clientHeight - on.offsetHeight) / 2); });   // this list only: scrollIntoView moved the panel as well
       // headings
       const hPrev = { light: "font-family:var(--font-poppins, 'Poppins'),ui-sans-serif,system-ui,sans-serif;font-weight:300",
                       serif: "font-family:var(--mde-serif);font-weight:600", bold: "font-family:ui-sans-serif,system-ui,sans-serif;font-weight:700",
@@ -10809,43 +10903,54 @@
         v => setUserPrefs({ width: v || null }), "mde-ap-wbtns");
       wrap.appendChild(wbtns);
       body.appendChild(apRow("Page width", wrap, docSpec.w ? "this document sets its own" : null));
+      body.scrollTop = was; if (back) { const r = rowsOf().find(x => name(x) === back[0]), b = r && kids(r)[back[1]]; if (b) b.focus({ preventScroll: true }); }
     }
-    /* The theme picker (2.0.0). A card is a miniature drawn by the theme's own tokens (it carries the same
-       data-mde-theme attribute the editor does). One click applies, the popover stays, so trying several
-       costs one click each and the page behind it answers at once. */
-    function themeGrid(compact) {   // compact (Appearance): no group headings
+
+    function modeSwitch() {   // for Appearance, which has everything
+      const seg = apSeg(MODES.map(([value, label]) => ({ value, label })), themeOf(getTheme()).mode, v => pickMode(v), "mde-th-mode"); seg.setAttribute("aria-label", "Light or dark"); return seg;
+    }
+    function themeGrid() {
+      const box = document.createElement("div"); box.className = "mde-th";
       const g = document.createElement("div"); g.className = "mde-th-grid"; g.setAttribute("role", "radiogroup"); g.setAttribute("aria-label", "Theme");
-      let group = null; const cur = getTheme();
-      themeList().forEach(([id, label, , grp]) => {
-        if (!compact && grp !== group) { group = grp; const l = document.createElement("div"); l.className = "mde-th-lab"; l.textContent = grp; g.appendChild(l); }
-        const b = document.createElement("button"); b.type = "button"; b.className = "mde-th-card" + (id === cur ? " on" : ""); b.dataset.theme = id;
-        b.setAttribute("role", "radio"); b.setAttribute("aria-checked", id === cur ? "true" : "false");
-        b.innerHTML = '<span class="mde-th-mini' + (id === "auto" ? " mde-th-auto" : "") + '"' + (id === "auto" ? "" : ' data-mde-theme="' + id + '"') + ' aria-hidden="true"><span class="mde-th-h">Aa</span><span class="mde-th-l"></span><span class="mde-th-l"></span><span class="mde-th-dot"></span></span><span class="mde-th-name">' + esc(compact && id === "auto" ? "System" : label) + "</span>";
-        b.addEventListener("click", e => { e.preventDefault(); pickTheme(id); paintThemeCards(); if (apEl && apEl.classList.contains("open")) apRefresh(); if (barRefresh) barRefresh(); });
+      lookList().forEach(([look, label]) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "mde-th-card"; b.dataset.look = look; b.setAttribute("role", "radio");
+        b.innerHTML = '<span class="mde-th-mini" aria-hidden="true"><span class="mde-th-h">Aa</span><span class="mde-th-l"></span><span class="mde-th-l"></span><span class="mde-th-dot"></span></span><span class="mde-th-name">' + esc(label) + "</span>";
+        b.addEventListener("click", e => { e.preventDefault(); pickLook(look); });
         g.appendChild(b);
       });
-      return g;
+      box.appendChild(g);
+      const row = document.createElement("div"); row.className = "mde-th-pals"; row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", "Expressive colors");
+      PALETTES.forEach(([id, label]) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "mde-th-pal"; b.dataset.palette = id; b.setAttribute("role", "radio"); b.title = label; b.setAttribute("aria-label", label);
+        b.innerHTML = '<span class="mde-th-sw" data-mde-theme="expressive"' + (id === PALETTES[0][0] ? "" : ' data-mde-palette="' + id + '"') + ' aria-hidden="true"></span>';
+        b.addEventListener("click", e => { e.preventDefault(); pickPalette(id); });
+        row.appendChild(b);
+      });
+      box.appendChild(row); paintThemeBox(box); return box;
     }
-    function paintThemeCards() {
-      const cur = getTheme();
-      for (const root of [thEl, apEl]) if (root) root.querySelectorAll(".mde-th-card").forEach(c => { const on = c.dataset.theme === cur; c.classList.toggle("on", on); c.setAttribute("aria-checked", on ? "true" : "false"); });
+    function paintThemeBox(box) {
+      const t = themeOf(getTheme()), mode = isDark() ? "dark" : "light", pal = curPalette(), mark = (b, on) => { b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); };
+      box.querySelectorAll(".mde-th-card").forEach(b => { const k = b.dataset.look; mark(b, k === t.look);
+        setSkinAttr(b.firstChild, { look: k === "plain" ? mode : k, mode, palette: k === "expressive" && pal !== PALETTES[0][0] ? pal : null }); });
+      const row = box.querySelector(".mde-th-pals"); row.hidden = t.look !== "expressive";
+      row.querySelectorAll(".mde-th-pal").forEach(b => { mark(b, b.dataset.palette === pal); b.firstChild.dataset.mdeMode = mode; });
     }
+    function paintThemeCards() { for (const root of [thEl, apEl]) if (root) root.querySelectorAll(".mde-th").forEach(paintThemeBox); }
     // moving decorations, springy buttons and gliding scrolls, all at once; the system's own Reduce Motion wins
     function motionRow() {
       const sys = !!(mdeStillMq && mdeStillMq.matches), r = apRow("Motion", apSeg([{ value: "", label: "On" }, { value: "still", label: "Off" }], mdeStill() ? "still" : "", v => setUserPrefs({ still: v ? true : null })), sys ? "off: your system asks for less motion" : null);
       r.classList.add("mde-ap-motion"); if (sys) r.querySelectorAll("button").forEach(b => { b.disabled = true; }); return r;
     }
-    function paintMotion() { const r = thEl && thEl.querySelector(".mde-ap-motion"); if (r) { const had = r.contains(document.activeElement), n = motionRow(); r.replaceWith(n); if (had) { const on = n.querySelector(".on"); if (on) on.focus({ preventScroll: true }); } } }
     let thEl = null, thAnchor = null;
-    function closeThemes(keepFocus) { if (!thEl || !thEl.classList.contains("open")) return; thEl.classList.remove("open"); if (!keepFocus) refocus(); }
+    function closeThemes(keepFocus) { if (!thEl || !thEl.classList.contains("open")) return; thEl.classList.remove("open"); if (barB.themes) barB.themes.setAttribute("aria-expanded", "false"); if (!keepFocus) refocus(); }
     function openThemes(anchorEl) {
       if (!thEl) {
         thEl = document.createElement("div"); thEl.className = "mde-ap mde-th-pop"; thEl.setAttribute("role", "dialog"); thEl.setAttribute("aria-label", "Theme"); thEl.setAttribute("contenteditable", "false");
-        const body = document.createElement("div"); body.className = "mde-ap-body"; body.appendChild(themeGrid()); body.appendChild(motionRow()); thEl.appendChild(body);
+        const body = document.createElement("div"); body.className = "mde-ap-body"; body.appendChild(themeGrid()); thEl.appendChild(body);
         thEl.addEventListener("mousedown", e => { e.preventDefault(); e.stopPropagation(); });
         thEl.addEventListener("keydown", e => {
           const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
-          const cards = [...thEl.querySelectorAll(".mde-th-card")], i = cards.indexOf(document.activeElement); if (i < 0) return;
+          const at = document.activeElement, set = at && at.closest('[role="radiogroup"]'), cards = set ? [...set.querySelectorAll("button")] : [], i = cards.indexOf(at); if (i < 0) return;
           e.preventDefault(); cards[(i + d + cards.length) % cards.length].focus();
         });
         document.body.appendChild(thEl);
@@ -10856,7 +10961,7 @@
         apTeardown.push(() => { document.removeEventListener("mousedown", outside, true); if (thEl) thEl.remove(); thEl = null; });
       }
       if (thEl.classList.contains("open")) { closeThemes(); return; }
-      thAnchor = anchorEl || null; paintThemeCards(); paintMotion(); thEl.classList.add("open");
+      thAnchor = anchorEl || null; paintThemeCards(); thEl.classList.add("open"); if (barB.themes) barB.themes.setAttribute("aria-expanded", "true");
       const M = 10, r = thEl.getBoundingClientRect(), a = anchorEl ? anchorEl.getBoundingClientRect() : null;
       thEl.style.left = Math.max(M, a ? Math.min(a.right - r.width, window.innerWidth - r.width - M) : (window.innerWidth - r.width) / 2) + "px";
       thEl.style.top = Math.max(M, a ? Math.min(a.bottom + 8, window.innerHeight - r.height - M) : (window.innerHeight - r.height) / 2) + "px";
@@ -10970,7 +11075,7 @@
       };
       const send = (sep, to) => {
         sep.classList.toggle("near", !!to);
-        if (to && !(themesOn && pageSkin() === "expressive")) return;
+        if (to && !(themesOn && (pageSkin() || {}).look === "expressive")) return;
         let st = sep._string;
         if (!st) { if (!to || mdeStill()) return; const NS = "http://www.w3.org/2000/svg", el = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path"); el.setAttribute("class", "mde-tb-string"); el.setAttribute("aria-hidden", "true"); el.appendChild(path); sep.appendChild(el); st = sep._string = { path, x: 0, v: 0, to: 0 }; draw(st, 0); sep.classList.add("strung"); }
         st.to = mdeStill() ? 0 : to; if (mdeStill()) { st.x = st.v = 0; draw(st, 0); live.delete(sep); return; }
@@ -11137,16 +11242,15 @@
       if (typeof opts.onHistory === "function")
         tbBtn(bar, TB_ICONS.history, "Version history", () => opts.onHistory(), "mde-tb-history");
       // theme: light / dark / match-system — grouped inline with the buttons (the whole bar centers)
-      const seg = document.createElement("span"); seg.className = "mde-tb-theme";
-      barB.thLight = tbBtn(seg, TB_ICONS.sun, "Light", () => { pickTheme("light"); }, "mde-tb-inst");
-      barB.thDark = tbBtn(seg, TB_ICONS.moon, "Dark", () => { pickTheme("dark"); }, "mde-tb-inst");
-      barB.thAuto = tbBtn(seg, TB_ICONS.system, "Match system", () => { pickTheme("auto"); }, "mde-tb-inst");
-      if (themesOn) {
-        barB.themes = tbBtn(seg, TB_ICONS.themes, "Themes", b => openThemes(b), "mde-tb-themes");
-        barB.themes.setAttribute("aria-haspopup", "dialog");
-      }
-      else seg.classList.add("mde-tb-inst");
+      const seg = document.createElement("span"); seg.className = "mde-tb-theme mde-tb-inst";
+      barB.thLight = tbBtn(seg, TB_ICONS.sun, "Light", () => { pickMode("light"); }, "mde-tb-inst");
+      barB.thDark = tbBtn(seg, TB_ICONS.moon, "Dark", () => { pickMode("dark"); }, "mde-tb-inst");
+      barB.thAuto = tbBtn(seg, TB_ICONS.system, "Match system", () => { pickMode("auto"); }, "mde-tb-inst");
       bar.appendChild(seg);
+      if (themesOn) {   // the look is a button of its own beside it (2.1.0)
+        barB.themes = tbBtn(bar, TB_ICONS.themes, "Themes", b => openThemes(b), "mde-tb-themes");
+        barB.themes.setAttribute("aria-haspopup", "dialog"); barB.themes.setAttribute("aria-expanded", "false");
+      }
       parent.insertBefore(bar, surface);
       // Publish the stage's top padding to the bar so its box-shadow can paint the page paper
       // up over that strip (see .mde-toolbar / --mde-sb-pad in md-editor.css), keeping it in
@@ -11155,7 +11259,7 @@
       syncToolbarPad(); applyPro();
       try { window.addEventListener("resize", syncToolbarPad, { passive: true }); } catch (_) {}
       barRefresh = updateToolbar;
-      try { new MutationObserver(updateToolbar).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-mde-theme"] }); } catch (_) {}
+      try { new MutationObserver(updateToolbar).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-mde-theme", "data-mde-mode", "data-mde-palette"] }); } catch (_) {}
       updateToolbar();
     }
     function curStyleKey(k) { return caretFormats().st[k] || null; }
@@ -11192,11 +11296,10 @@
       barB.zoom.value = String(zoom);
       const cbar = barB.color.querySelector(".mde-tb-cbar"); if (cbar) cbar.style.background = (m.c && tcPaint(safeColor(m.c))) || "var(--mde-ink)";
       const hbar = barB.hilite.querySelector(".mde-tb-cbar"); if (hbar) hbar.style.background = (m.bg && hlPaint(safeColor(m.bg))) || "transparent";
-      const th = getTheme();
+      const th = themeOf(getTheme()).mode;
       barB.thLight.classList.toggle("on", th === "light");
       barB.thDark.classList.toggle("on", th === "dark");
       barB.thAuto.classList.toggle("on", th === "auto");
-      if (barB.themes) barB.themes.classList.toggle("on", isSkin(th));
     }
     if (toolbarEnabled) buildToolbar();
     // The ruler mounts AFTER the toolbar exists (it docks below the bar and measures its height),
@@ -12045,7 +12148,7 @@
 
       openPalette, applyStyle, clearStyle, clearFormatting, toggleUnderline,
 
-      setTheme, getTheme, toggleTheme, openThemes, listThemes: () => themeList().map(t => ({ id: t[0], name: t[1], mode: t[2] })),
+      setTheme, getTheme, setThemeMode, toggleTheme, openThemes, listThemes, listPalettes: () => themesOn ? PALETTES.map(x => ({ id: x[0], name: x[1] })) : [],
       // the toolbar's pro mode (a per-person preference, with the Appearance ones)
       setProMode(on) { setUserPrefs({ pro: on ? true : null }); }, getProMode: () => !!getUserPrefs().pro,
       // zoom — a pure view scale (0.5–2), persisted per user.
@@ -13111,7 +13214,7 @@
 
     // a reveal handle, shown only when the rail is collapsed
     const reveal = document.createElement("button");
-    reveal.type = "button"; reveal.className = "mde-tab-reveal" + (opts.toolbar ? " mde-tab-reveal-below" : ""); reveal.title = "Show tabs";
+    reveal.type = "button"; reveal.className = "mde-tab-reveal"; reveal.title = "Show tabs";
     reveal.setAttribute("aria-label", "Show tabs"); reveal.innerHTML = TABS_PANEL_ICON;
     reveal.addEventListener("click", () => setCollapsed(false));
 
@@ -13205,11 +13308,41 @@
     if (outlineEnabled) { ed.onOutlineChange(renderOutline); ed.onActiveHeadingChange(markActiveHeading); }
     if (opts.comments) ed.onCommentsChange(updateActiveBadge);
 
+    /* While the rail is collapsed its button floats in the page's corner. Where the page has no margin to spare the text ran
+       under it (2.1.0), so there the text starts beside it: the stage's left padding grows by what is missing and no more.
+       A drawer (narrow) keeps a band above the text instead. Measured only when a width or the theme changes, never on a keystroke. */
+    let slide = 0;
+    function clearReveal() {
+      if (stage.style.paddingLeft) stage.style.paddingLeft = "";
+      const b = !collapsed || container.classList.contains("mde-narrow") ? null : reveal.getBoundingClientRect(); if (!b || !b.width) { stage.style.removeProperty("--mde-dock-x"); return; }
+      const s = surface.getBoundingClientRect(), cs = getComputedStyle(surface), px = v => parseFloat(v) || 0, own = px(getComputedStyle(stage).paddingLeft), edge = stage.getBoundingClientRect().left + stage.clientLeft;
+      const first = ed && ed.isRulerVisible && ed.isRulerVisible() ? s.left - 5 : s.left + px(cs.borderLeftWidth) + px(cs.paddingLeft);   // the ruler's page line starts at the page's own edge
+      const d = Math.ceil(b.right + 6 - first), slack = Math.max(0, s.left - edge - own);   // a centred column gives back half of what is added until its margin is used up
+      const pad = d <= 0 ? own : own + (d <= slack ? 2 * d : d + slack); if (d > 0) stage.style.paddingLeft = pad + "px";
+      stage.style.setProperty("--mde-dock-x", Math.max(0, Math.ceil(b.right + 6 - edge - pad)) + "px");   // the find bar's row starts beside it too
+    }
+    surface.addEventListener("mde-ruler", clearReveal);
+    if (typeof MutationObserver !== "undefined") new MutationObserver(clearReveal).observe(container, { attributes: true, attributeFilter: ["data-mde-theme"] });   // a theme can move the button and the text
+    // While the window is resized or the sidebar slides, at the start of every frame, before anything is laid out. Any other
+    // change of width is seen by a ResizeObserver and waits for the next frame: moving the text from inside one makes the
+    // browser report "ResizeObserver loop" errors to the window, which a host may be collecting.
+    window.addEventListener("resize", () => { if (collapsed && container.isConnected) clearReveal(); });
+    function followSlide() {
+      const until = performance.now() + 320, step = () => { clearReveal(); slide = performance.now() < until ? requestAnimationFrame(step) : 0; };
+      cancelAnimationFrame(slide); slide = requestAnimationFrame(step);
+    }
+    if (typeof ResizeObserver !== "undefined") {
+      const was = new Map(), ro = new ResizeObserver(es => { let any = false; for (const e of es) { const w = Math.round(e.contentRect.width); if (was.get(e.target) !== w) { was.set(e.target, w); any = true; } } if (any && !slide) requestAnimationFrame(clearReveal); });
+      ro.observe(container); ro.observe(stage); ro.observe(surface);
+    }
+
     // collapsing/expanding changes the stage width — nudge any body-mounted
     // overlays (the TOC panel tracks the stage rect) to reposition.
     function setCollapsed(v) {
       collapsed = v;
-      container.classList.toggle("railcollapsed", v);
+      const from = document.activeElement;
+      container.classList.toggle("railcollapsed", v); clearReveal(); followSlide();
+      { const other = v ? rail.querySelector(".mde-tab-collapse") : reveal, to = v ? reveal : rail.querySelector(".mde-tab-collapse"); if (from && from === other && to) to.focus({ preventScroll: true }); }   // the two are one button to the keyboard as well
       // In narrow (drawer) mode, fade the floating TOC button while the drawer is open
       // so it doesn't glow over the scrim; restore it once the drawer closes.
       if (ed && ed.setTocButtonHidden) ed.setTocButtonHidden(container.classList.contains("mde-narrow") && !v);
@@ -13485,7 +13618,7 @@
       if (seq !== selectSeq) return;
       selectPending = null;
       placeWant = null;
-      ed.setText(md == null ? "" : md);
+      ed.setText(md == null ? "" : md); surface.dispatchEvent(new CustomEvent("mde-doc"));
       loading = false;
       syncEmptyLock(true); // setText ends a suggestion preview, which restores its saved lock state
       const activeEl = rail.querySelector(".mde-tab.active");

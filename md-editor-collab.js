@@ -1,5 +1,5 @@
 /* ============================================================================
-   TaskCat Docs, live co-editing (optional). Version 2.0.3
+   TaskCat Docs, live co-editing (optional). Version 2.1.0
    https://github.com/taskcat-dev/taskcat-docs
    MIT License, copyright (c) 2026 TaskCat.
 

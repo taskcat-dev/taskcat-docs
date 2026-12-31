@@ -62,7 +62,7 @@ Everything is optional.
 | `find(query, options)`, `replaceAll(text)`, `closeFind()` | Drive the find bar. |
 | `wordCount()` | `{ words, chars, charsNoSpaces }`. |
 | `getOutline()`, `gotoHeading(index)` | The headings, and a way to jump to one. |
-| `setTheme(id)`, `getTheme()`, `listThemes()` | See below. |
+| `setTheme(id)`, `setThemeMode(mode)`, `getTheme()`, `listThemes()`, `listPalettes()` | See [Themes and colors](#themes-and-colors). |
 | `getUserPrefs()`, `setUserPrefs(patch)`, `replaceUserPrefs(all)` | The reader's settings. |
 | `setZoom(z)`, `getZoom()` | From `0.5` to `2`. |
 | `openPalette()`, `openAppearance()`, `openThemes()` | Open a menu from your own button. |
@@ -125,7 +125,11 @@ Methods: `getText()`, `setText()`, `selectTab(id)`, `getActiveId()`, `getTabs()`
 | Plain | `auto`, `light`, `dark`, `zen` |
 | With character | `sakura`, `snapshot`, `expressive`, `cutout`, `zine`, `matrix`, `redline`, `blueprint` |
 
-The theme belongs to the reader and is never written into a document. Decorations stay out of the text, hold still when the person's system asks for reduced motion, and can be stopped with the Motion switch in the theme menu.
+The theme belongs to the reader and is never written into a document. Decorations stay out of the text, hold still when the person's system asks for reduced motion, and can be stopped with the Motion switch in the Appearance panel.
+
+Every theme comes in light and dark, and can follow the person's system. A theme's own id means the version it was designed in first: dark for `zen`, `matrix`, `redline` and `blueprint`, light for the rest. Add `-light`, `-dark` or `-auto` for another, as in `sakura-dark`, `matrix-light` or `zen-auto`. `setThemeMode("dark")` switches between them and keeps the theme.
+
+`expressive` also has ten color palettes. `listPalettes()` names them, and `setUserPrefs({ palette: "lagoon" })` picks one.
 
 To restyle the plain themes, set these variables on `:root`, after `md-editor.css`:
 
@@ -165,7 +169,7 @@ On paper every theme prints dark text on white, without the toolbar and tabs. Tw
 }
 ```
 
-To color the rest of your page to match a theme, look for `html[data-mde-theme]` and read `--mde-theme-paper`, `--mde-theme-card`, `--mde-theme-ink` and `--mde-theme-line`.
+To color the rest of your page to match a theme, look for `html[data-mde-theme]` (and `data-mde-mode`, which is `light` or `dark`) and read `--mde-theme-paper`, `--mde-theme-card`, `--mde-theme-ink` and `--mde-theme-line`.
 
 ## Comments and suggested edits
 
