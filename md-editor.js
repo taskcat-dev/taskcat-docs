@@ -1,5 +1,5 @@
 /* ============================================================================
-   TaskCat Docs, the editor. Version 2.1.0
+   TaskCat Docs, the editor. Version 2.1.1
    https://github.com/taskcat-dev/taskcat-docs
    MIT License, copyright (c) 2026 TaskCat.
 
@@ -53,8 +53,8 @@
    SOFTWARE.
    ============================================================================ */
 
-  const MDE_VERSION = "2.1.0";
-  const MDE_LAST_CHANGE = "Every theme comes in light and dark, and the sun, moon and Match system buttons turn the theme you are wearing instead of taking it off. Expressive has ten color palettes, and its page and words are nearly neutral, so the color is in the accents. Themes has its own button beside them. The wavy line under Expressive's toolbar is the page's edge, round corners included, and short pages do without it. The sidebar's icon stays on one spot, open or closed.";
+  const MDE_VERSION = "2.1.1";
+  const MDE_LAST_CHANGE = "The Motion switch is at the bottom of the Themes window again, as well as in Appearance. New in 2.1: every theme comes in light and dark, Expressive has ten color palettes, Themes has its own button, and the sidebar's icon stays on one spot, open or closed.";
 
   /* ============================================================================
      Side comments + emoji reactions — the in-document data model (MODULE scope, so
@@ -10799,7 +10799,7 @@
       root.style.setProperty("background-color", sw[2]);
       root.dataset.mdePage = sw[0];
     }
-    function applyUserPrefsNow() { applyDocVars(text.split("\n")); applyDocBox(true); applyUserPage(); applyPro(); if (apEl && apEl.classList.contains("open")) apRefresh(); if (thEl && thEl.classList.contains("open")) paintThemeCards(); if (barRefresh) barRefresh(); }
+    function applyUserPrefsNow() { applyDocVars(text.split("\n")); applyDocBox(true); applyUserPage(); applyPro(); if (apEl && apEl.classList.contains("open")) apRefresh(); if (thEl && thEl.classList.contains("open")) { paintThemeCards(); paintMotion(); } if (barRefresh) barRefresh(); }
     const onPrefs = (p, origin) => {
       applyUserPrefsNow();
       if (origin === "user" && typeof opts.onUserPrefsChange === "function") { try { opts.onUserPrefsChange(p); } catch (_) {} }
@@ -10941,12 +10941,13 @@
       const sys = !!(mdeStillMq && mdeStillMq.matches), r = apRow("Motion", apSeg([{ value: "", label: "On" }, { value: "still", label: "Off" }], mdeStill() ? "still" : "", v => setUserPrefs({ still: v ? true : null })), sys ? "off: your system asks for less motion" : null);
       r.classList.add("mde-ap-motion"); if (sys) r.querySelectorAll("button").forEach(b => { b.disabled = true; }); return r;
     }
+    function paintMotion() { const r = thEl && thEl.querySelector(".mde-ap-motion"); if (r) { const had = r.contains(document.activeElement), n = motionRow(); r.replaceWith(n); if (had) { const on = n.querySelector(".on"); if (on) on.focus({ preventScroll: true }); } } }
     let thEl = null, thAnchor = null;
     function closeThemes(keepFocus) { if (!thEl || !thEl.classList.contains("open")) return; thEl.classList.remove("open"); if (barB.themes) barB.themes.setAttribute("aria-expanded", "false"); if (!keepFocus) refocus(); }
     function openThemes(anchorEl) {
       if (!thEl) {
         thEl = document.createElement("div"); thEl.className = "mde-ap mde-th-pop"; thEl.setAttribute("role", "dialog"); thEl.setAttribute("aria-label", "Theme"); thEl.setAttribute("contenteditable", "false");
-        const body = document.createElement("div"); body.className = "mde-ap-body"; body.appendChild(themeGrid()); thEl.appendChild(body);
+        const body = document.createElement("div"); body.className = "mde-ap-body"; body.appendChild(themeGrid()); body.appendChild(motionRow()); thEl.appendChild(body);
         thEl.addEventListener("mousedown", e => { e.preventDefault(); e.stopPropagation(); });
         thEl.addEventListener("keydown", e => {
           const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
@@ -10961,7 +10962,7 @@
         apTeardown.push(() => { document.removeEventListener("mousedown", outside, true); if (thEl) thEl.remove(); thEl = null; });
       }
       if (thEl.classList.contains("open")) { closeThemes(); return; }
-      thAnchor = anchorEl || null; paintThemeCards(); thEl.classList.add("open"); if (barB.themes) barB.themes.setAttribute("aria-expanded", "true");
+      thAnchor = anchorEl || null; paintThemeCards(); paintMotion(); thEl.classList.add("open"); if (barB.themes) barB.themes.setAttribute("aria-expanded", "true");
       const M = 10, r = thEl.getBoundingClientRect(), a = anchorEl ? anchorEl.getBoundingClientRect() : null;
       thEl.style.left = Math.max(M, a ? Math.min(a.right - r.width, window.innerWidth - r.width - M) : (window.innerWidth - r.width) / 2) + "px";
       thEl.style.top = Math.max(M, a ? Math.min(a.bottom + 8, window.innerHeight - r.height - M) : (window.innerHeight - r.height) / 2) + "px";

@@ -1,5 +1,5 @@
 /* ============================================================================
-   TaskCat Docs, the styles. Version 2.1.0
+   TaskCat Docs, the styles. Version 2.1.1
    https://github.com/taskcat-dev/taskcat-docs
    MIT License, copyright (c) 2026 TaskCat.
 
@@ -2532,6 +2532,8 @@
   .mde-ap:not(.mde-th-pop) .mde-th-h { font-size: 16px; }
   .mde-ap:not(.mde-th-pop) .mde-th-name { font-size: 10.5px; }
   .mde-th-pop { width: min(452px, calc(100vw - 20px)); }
+  .mde-th-pop .mde-ap-motion { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 12px 0 0; }
+  .mde-th-pop .mde-ap-motion .mde-ap-lab { margin: 0; flex: 1; }
   .mde-th-pop .mde-ap-body { padding: 14px 16px 16px; }
   @media (max-width: 440px) { .mde-th-pop .mde-th-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 7px; } .mde-th-pop .mde-th-mini { height: 50px; padding: 6px 7px; } .mde-th-pop .mde-th-h { font-size: 16px; } .mde-th-pop .mde-th-name { font-size: 10.5px; } }
 

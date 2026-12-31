@@ -125,7 +125,7 @@ Methods: `getText()`, `setText()`, `selectTab(id)`, `getActiveId()`, `getTabs()`
 | Plain | `auto`, `light`, `dark`, `zen` |
 | With character | `sakura`, `snapshot`, `expressive`, `cutout`, `zine`, `matrix`, `redline`, `blueprint` |
 
-The theme belongs to the reader and is never written into a document. Decorations stay out of the text, hold still when the person's system asks for reduced motion, and can be stopped with the Motion switch in the Appearance panel.
+The theme belongs to the reader and is never written into a document. Decorations stay out of the text, hold still when the person's system asks for reduced motion, and can be stopped with the Motion switch at the bottom of the Themes window.
 
 Every theme comes in light and dark, and can follow the person's system. A theme's own id means the version it was designed in first: dark for `zen`, `matrix`, `redline` and `blueprint`, light for the rest. Add `-light`, `-dark` or `-auto` for another, as in `sakura-dark`, `matrix-light` or `zen-auto`. `setThemeMode("dark")` switches between them and keeps the theme.
 
